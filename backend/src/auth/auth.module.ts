@@ -21,5 +21,6 @@ import { redisProvider } from './redis.provider';
   ],
   controllers: [AuthController],
   providers: [AuthService, redisProvider],
+  exports: [JwtModule],
 })
 export class AuthModule {}
