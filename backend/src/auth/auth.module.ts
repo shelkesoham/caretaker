@@ -1,15 +1,18 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { Account } from './entities/account.entity';
+import { AuditLog } from './entities/audit-log.entity';
 import { redisProvider } from './redis.provider';
+import { AuditLogInterceptor } from './interceptors/audit-log.interceptor';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Account]),
+    TypeOrmModule.forFeature([Account, AuditLog]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -20,7 +23,11 @@ import { redisProvider } from './redis.provider';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, redisProvider],
+  providers: [
+    AuthService,
+    redisProvider,
+    { provide: APP_INTERCEPTOR, useClass: AuditLogInterceptor },
+  ],
   exports: [JwtModule],
 })
 export class AuthModule {}
