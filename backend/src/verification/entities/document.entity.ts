@@ -1,6 +1,12 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
 import { Caretaker } from '../../caretakers/entities/caretaker.entity';
 import { Account } from '../../auth/entities/account.entity';
+import { VerificationStatus } from './reference-check.entity';
+
+export enum DocumentType {
+  AADHAAR = 'aadhaar',
+  POLICE_CHECK = 'police_check',
+}
 
 @Entity({ schema: 'verification', name: 'documents' })
 export class VerificationDocument {
@@ -11,14 +17,14 @@ export class VerificationDocument {
   @JoinColumn({ name: 'caretaker_id' })
   caretaker: Caretaker;
 
-  @Column({ type: 'varchar', length: 50 })
-  document_type: string;
+  @Column({ type: 'enum', enum: DocumentType })
+  document_type: DocumentType;
 
   @Column({ type: 'text' })
   storage_uri: string;
 
-  @Column({ type: 'varchar', length: 20, default: 'pending' })
-  status: string;
+  @Column({ type: 'enum', enum: VerificationStatus, default: VerificationStatus.PENDING })
+  status: VerificationStatus;
 
   @ManyToOne(() => Account, { nullable: true })
   @JoinColumn({ name: 'verified_by' })

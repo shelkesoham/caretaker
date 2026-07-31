@@ -16,6 +16,9 @@ export class Certification {
   @Column({ type: 'enum', enum: CaretakerTier })
   tier: CaretakerTier;
 
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  issuing_body: string;
+
   @Column({ type: 'timestamptz' })
   certified_at: Date;
 

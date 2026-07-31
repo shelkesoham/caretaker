@@ -1,6 +1,12 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { Caretaker } from '../../caretakers/entities/caretaker.entity';
 
+export enum VerificationStatus {
+  PENDING = 'pending',
+  CLEARED = 'cleared',
+  FAILED = 'failed',
+}
+
 @Entity({ schema: 'verification', name: 'reference_checks' })
 export class ReferenceCheck {
   @PrimaryGeneratedColumn('uuid')
@@ -24,4 +30,7 @@ export class ReferenceCheck {
 
   @Column({ type: 'text', nullable: true })
   outcome_notes: string;
+
+  @Column({ type: 'enum', enum: VerificationStatus, default: VerificationStatus.PENDING })
+  status: VerificationStatus;
 }
