@@ -1,0 +1,43 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { InsurancePolicy } from './entities/insurance-policy.entity';
+import { CreateInsurancePolicyDto } from './dto/create-insurance-policy.dto';
+
+@Injectable()
+export class BillingService {
+  constructor(
+    @InjectRepository(InsurancePolicy) private insurancePoliciesRepo: Repository<InsurancePolicy>,
+  ) {}
+
+  createInsurancePolicy(dto: CreateInsurancePolicyDto) {
+    const policy = this.insurancePoliciesRepo.create({
+      covers: dto.covers,
+      caretaker: dto.caretaker_id ? ({ id: dto.caretaker_id } as any) : null,
+      related_booking: dto.related_booking_id ? ({ id: dto.related_booking_id } as any) : null,
+      policy_provider: dto.policy_provider,
+      policy_number: dto.policy_number,
+      coverage_amount: dto.coverage_amount as any,
+      effective_from: dto.effective_from as any,
+      effective_to: dto.effective_to as any,
+    });
+    return this.insurancePoliciesRepo.save(policy);
+  }
+
+  findForCaretaker(caretakerId: string) {
+    return this.insurancePoliciesRepo.find({ where: { caretaker: { id: caretakerId } } });
+  }
+
+  /**
+   * A simple validity check, ready for Phase 6+ if you ever want to gate
+   * something on "does this caretaker have current insurance" — not wired
+   * into anything yet, just exposed for later use.
+   */
+  async hasActiveInsurance(caretakerId: string): Promise<boolean> {
+    const now = new Date();
+    const policies = await this.findForCaretaker(caretakerId);
+    return policies.some(
+      (p) => (!p.effective_from || p.effective_from <= now) && (!p.effective_to || p.effective_to >= now),
+    );
+  }
+}
