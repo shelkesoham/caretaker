@@ -7,12 +7,16 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { Account } from './entities/account.entity';
 import { AuditLog } from './entities/audit-log.entity';
+import { Seeker } from './entities/seeker.entity';
+import { CareRecipient } from './entities/care-recipient.entity';
+import { B2bAccount } from './entities/b2b-account.entity';
+import { CareNeed } from './entities/care-need.entity';
 import { redisProvider } from './redis.provider';
 import { AuditLogInterceptor } from './interceptors/audit-log.interceptor';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Account, AuditLog]),
+    TypeOrmModule.forFeature([Account, AuditLog, Seeker, CareRecipient, B2bAccount, CareNeed]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -28,6 +32,6 @@ import { AuditLogInterceptor } from './interceptors/audit-log.interceptor';
     redisProvider,
     { provide: APP_INTERCEPTOR, useClass: AuditLogInterceptor },
   ],
-  exports: [JwtModule],
+  exports: [JwtModule, TypeOrmModule],
 })
 export class AuthModule {}
