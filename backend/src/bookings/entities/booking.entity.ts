@@ -14,6 +14,7 @@ export enum BookingStatus {
   COMPLETED = 'completed',
   CANCELLED = 'cancelled',
   NO_SHOW = 'no_show',
+  EMERGENCY_ESCALATED = 'emergency_escalated',
 }
 
 export enum BookingType {

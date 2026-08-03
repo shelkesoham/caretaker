@@ -1,5 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { Booking } from '../../bookings/entities/booking.entity';
+import { Caretaker } from '../../caretakers/entities/caretaker.entity';
 
 @Entity({ schema: 'billing', name: 'insurance_policies' })
 export class InsurancePolicy {
@@ -8,6 +9,10 @@ export class InsurancePolicy {
 
   @Column({ type: 'varchar', length: 20 })
   covers: string;
+
+  @ManyToOne(() => Caretaker, { nullable: true })
+  @JoinColumn({ name: 'caretaker_id' })
+  caretaker: Caretaker;
 
   @ManyToOne(() => Booking, { nullable: true })
   @JoinColumn({ name: 'related_booking_id' })
