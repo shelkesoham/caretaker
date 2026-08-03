@@ -23,7 +23,9 @@ export class BookingsService {
    * The emergency flow. Per the roadmap's explicit requirement: the DB
    * write (incident creation + booking status flip) must NEVER depend on
    * whether the downstream notification succeeds. Notification failure is
-   * caught and logged — it never throws, never rolls back, never blocks.
+   * caught and logged at two layers — inside notifyOnCallContact itself,
+   * and again here at the call site — so even a completely broken
+   * notification function can never block or fail this flow.
    */
   async triggerEmergency(bookingId: string, reportedByAccountId: string) {
     const booking = await this.findOne(bookingId);
@@ -37,7 +39,11 @@ export class BookingsService {
     booking.status = BookingStatus.EMERGENCY_ESCALATED;
     await this.bookingsRepo.save(booking);
 
-    this.notifyOnCallContact(bookingId, incident.id); // never awaited-and-thrown into the response
+    try {
+      this.notifyOnCallContact(bookingId, incident.id);
+    } catch (err) {
+      this.logger.error(`Notification call itself failed unexpectedly for booking ${bookingId}: ${err.message}`);
+    }
 
     return { incident, booking };
   }
