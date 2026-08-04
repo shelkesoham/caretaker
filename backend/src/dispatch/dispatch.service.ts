@@ -50,7 +50,7 @@ export class DispatchService {
        JOIN ops.bookings b ON b.id = $1
        JOIN care_seeker.care_recipients cr ON cr.id = b.care_recipient_id
        WHERE c.current_status = 'online'
-         AND c.current_tier = b.required_tier
+         AND c.current_tier::text = b.required_tier::text
          AND c.current_location IS NOT NULL
          AND cr.location IS NOT NULL
          AND NOT (c.id = ANY($2::uuid[]))
