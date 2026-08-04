@@ -19,11 +19,22 @@ export class CaretakersService {
     return caretaker;
   }
 
+
   /**
    * The gating rule, enforced here in the service layer — not just validated
    * in a DTO. This is the single source of truth for "can this caretaker
    * go online," and every code path that flips status must go through it.
    */
+  async updateLocation(caretakerId: string, latitude: number, longitude: number) {
+    await this.caretakersRepo.query(
+      `UPDATE caretaker.caretakers
+       SET current_location = ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, location_updated_at = now()
+       WHERE id = $3`,
+      [longitude, latitude, caretakerId],
+    );
+    return this.findOne(caretakerId);
+  }
+
   async updateStatus(caretakerId: string, requestedStatus: AvailabilityStatus, requestingUserId: string, requestingUserRole: string) {
     const caretaker = await this.findOne(caretakerId);
 
