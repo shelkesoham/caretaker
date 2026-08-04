@@ -1,8 +1,11 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Booking, BookingStatus } from './entities/booking.entity';
+import { Booking, BookingStatus, BookingType } from './entities/booking.entity';
 import { IncidentsService } from '../incidents/incidents.service';
+import { DispatchService } from '../dispatch/dispatch.service';
+import { CreateBookingDto } from './dto/create-booking.dto';
+import { calculateBookingPrice } from './pricing.util';
 
 @Injectable()
 export class BookingsService {
@@ -11,12 +14,57 @@ export class BookingsService {
   constructor(
     @InjectRepository(Booking) private bookingsRepo: Repository<Booking>,
     private incidentsService: IncidentsService,
+    private dispatchService: DispatchService,
   ) {}
 
+  async create(dto: CreateBookingDto) {
+    const bookingType = dto.booking_type ?? BookingType.INSTANT;
+
+    const booking = this.bookingsRepo.create({
+      seeker: { id: dto.seeker_id } as any,
+      care_recipient: { id: dto.care_recipient_id } as any,
+      required_tier: dto.required_tier,
+      booking_type: bookingType,
+      duration_hours: dto.duration_hours as any,
+      is_surge: dto.is_surge ?? bookingType === BookingType.INSTANT,
+      status: BookingStatus.REQUESTED,
+    });
+    const saved = await this.bookingsRepo.save(booking);
+
+    if (dto.duration_hours) {
+      const price = calculateBookingPrice(dto.required_tier, dto.duration_hours, bookingType === BookingType.INSTANT);
+      this.logger.log(`Booking ${saved.id} priced at ₹${price.total} (base ₹${price.baseAmount} × ${price.surgeMultiplier})`);
+    }
+
+    await this.dispatchService.startSearch(saved.id);
+
+    return this.findOne(saved.id);
+  }
+
   async findOne(id: string) {
-    const booking = await this.bookingsRepo.findOne({ where: { id } });
+    const booking = await this.bookingsRepo.findOne({
+      where: { id },
+      relations: { seeker: true, care_recipient: true, caretaker: true },
+    });
     if (!booking) throw new NotFoundException('Booking not found');
     return booking;
+  }
+
+  findAll(status?: string) {
+    return this.bookingsRepo.find({
+      where: status ? { status: status as BookingStatus } : {},
+      order: { created_at: 'DESC' },
+    });
+  }
+
+  async cancel(id: string, reason?: string) {
+    const booking = await this.findOne(id);
+    if (booking.status === BookingStatus.COMPLETED) {
+      throw new BadRequestException('Cannot cancel a completed booking');
+    }
+    booking.status = BookingStatus.CANCELLED;
+    booking.cancellation_reason = reason ?? (null as any);
+    return this.bookingsRepo.save(booking);
   }
 
   /**
