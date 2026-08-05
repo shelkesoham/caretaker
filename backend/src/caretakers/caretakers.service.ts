@@ -5,6 +5,12 @@ import { Caretaker, AvailabilityStatus } from './entities/caretaker.entity';
 import { Certification } from './entities/certification.entity';
 import { VerificationService } from '../verification/verification.service';
 
+export interface NearbyCaretaker {
+  id: string;
+  current_tier: string;
+  distance_meters: number;
+}
+
 @Injectable()
 export class CaretakersService {
   constructor(
@@ -19,6 +25,40 @@ export class CaretakersService {
     return caretaker;
   }
 
+  /**
+   * Read-only browse: returns EVERY online caretaker within the radius of a
+   * given point, nearest first, with the distance in metres. This is the
+   * user-facing "show me caretakers around me" list — deliberately separate
+   * from DispatchService.offerToNextCandidate, which picks a single caretaker
+   * to auto-offer a job to. Nothing here writes to the DB.
+   */
+  async findNearbyCaretakers(
+    latitude: number,
+    longitude: number,
+    radiusMeters = 5000,
+    tier?: string,
+  ): Promise<NearbyCaretaker[]> {
+    const rows: NearbyCaretaker[] = await this.caretakersRepo.query(
+      `SELECT c.id,
+              c.current_tier,
+              ROUND(ST_Distance(
+                c.current_location,
+                ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography
+              )::numeric, 0) AS distance_meters
+       FROM caretaker.caretakers c
+       WHERE c.current_status = 'online'
+         AND c.current_location IS NOT NULL
+         AND ($4::text IS NULL OR c.current_tier::text = $4::text)
+         AND ST_DWithin(
+               c.current_location,
+               ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography,
+               $3
+             )
+       ORDER BY distance_meters ASC`,
+      [longitude, latitude, radiusMeters, tier ?? null],
+    );
+    return rows;
+  }
 
   /**
    * The gating rule, enforced here in the service layer — not just validated

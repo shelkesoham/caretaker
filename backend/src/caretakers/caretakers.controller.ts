@@ -1,11 +1,28 @@
-import { Body, Controller, Get, Param, Patch, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query, Req } from '@nestjs/common';
 import { CaretakersService } from './caretakers.service';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { Audited } from '../auth/decorators/audited.decorator';
 import { UpdateLocationDto } from './dto/update-location.dto';
+import { FindNearbyDto } from './dto/find-nearby.dto';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { AccountRole } from '../auth/entities/account.entity';
 @Controller('caretakers')
 export class CaretakersController {
   constructor(private caretakersService: CaretakersService) {}
+
+  // Read-only browse: list every online caretaker in the radius, nearest first.
+  // Must be declared before ':id' so 'nearby' isn't captured as an :id param.
+  @Get('nearby')
+  @Roles(AccountRole.CARE_SEEKER, AccountRole.OPS_DISPATCH, AccountRole.OPS_SUPERADMIN)
+  @Audited('caretaker_nearby')
+  findNearby(@Query() dto: FindNearbyDto) {
+    return this.caretakersService.findNearbyCaretakers(
+      dto.latitude,
+      dto.longitude,
+      dto.radius_meters,
+      dto.tier,
+    );
+  }
 
   @Get(':id')
   @Audited('caretaker')
