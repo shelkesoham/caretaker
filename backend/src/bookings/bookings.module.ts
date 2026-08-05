@@ -5,9 +5,10 @@ import { BookingsService } from './bookings.service';
 import { Booking } from './entities/booking.entity';
 import { IncidentsModule } from '../incidents/incidents.module';
 import { DispatchModule } from '../dispatch/dispatch.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Booking]), IncidentsModule, DispatchModule],
+  imports: [TypeOrmModule.forFeature([Booking]), IncidentsModule, DispatchModule, AuthModule],
   controllers: [BookingsController],
   providers: [BookingsService],
   exports: [BookingsService],
