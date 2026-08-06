@@ -11,7 +11,7 @@ import { Seeker } from './entities/seeker.entity';
 import { CareRecipient } from './entities/care-recipient.entity';
 import { B2bAccount } from './entities/b2b-account.entity';
 import { CareNeed } from './entities/care-need.entity';
-import { redisProvider } from './redis.provider';
+import {REDIS_CLIENT , redisProvider } from './redis.provider';
 import { AuditLogInterceptor } from './interceptors/audit-log.interceptor';
 
 @Module({
@@ -32,6 +32,6 @@ import { AuditLogInterceptor } from './interceptors/audit-log.interceptor';
     redisProvider,
     { provide: APP_INTERCEPTOR, useClass: AuditLogInterceptor },
   ],
-  exports: [JwtModule, TypeOrmModule],
+  exports: [JwtModule, TypeOrmModule, REDIS_CLIENT],
 })
 export class AuthModule {}
