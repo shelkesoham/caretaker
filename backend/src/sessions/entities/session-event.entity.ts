@@ -1,6 +1,12 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
 import { Booking } from '../../bookings/entities/booking.entity';
 
+export enum SessionEventType {
+  TASK_LOG = 'task_log',
+  PHOTO_CHECKIN = 'photo_checkin',
+  LOCATION_PING = 'location_ping',
+}
+
 @Entity({ schema: 'ops', name: 'session_events' })
 export class SessionEvent {
   @PrimaryGeneratedColumn('uuid')
@@ -10,8 +16,8 @@ export class SessionEvent {
   @JoinColumn({ name: 'booking_id' })
   booking: Booking;
 
-  @Column({ type: 'varchar', length: 30 })
-  event_type: string;
+  @Column({ type: 'enum', enum: SessionEventType })
+  event_type: SessionEventType;
 
   @CreateDateColumn({ type: 'timestamptz' })
   event_time: Date;
