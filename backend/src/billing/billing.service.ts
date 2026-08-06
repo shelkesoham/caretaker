@@ -3,11 +3,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { InsurancePolicy } from './entities/insurance-policy.entity';
 import { CreateInsurancePolicyDto } from './dto/create-insurance-policy.dto';
+import { Payment } from './entities/payment.entity';
+import { CaretakerPayout } from './entities/payout.entity';
 
 @Injectable()
 export class BillingService {
   constructor(
     @InjectRepository(InsurancePolicy) private insurancePoliciesRepo: Repository<InsurancePolicy>,
+    @InjectRepository(Payment) private paymentsRepo: Repository<Payment>,
+    @InjectRepository(CaretakerPayout) private caretakerPayoutsRepo: Repository<CaretakerPayout>,
   ) {}
 
   createInsurancePolicy(dto: CreateInsurancePolicyDto) {
@@ -39,5 +43,33 @@ export class BillingService {
     return policies.some(
       (p) => (!p.effective_from || p.effective_from <= now) && (!p.effective_to || p.effective_to >= now),
     );
+  }
+
+  async recordSessionPayment(bookingId: string, caretakerId: string, grossAmount: number) {
+    const platformTakeRate = 0.18;
+    const platformFee = Math.round(grossAmount * platformTakeRate * 100) / 100;
+    const caretakerPayoutAmount = Math.round((grossAmount - platformFee) * 100) / 100;
+
+    const payment = this.paymentsRepo.create({
+      booking: { id: bookingId } as any,
+      gross_amount: grossAmount as any,
+      platform_take_rate: platformTakeRate as any,
+      platform_fee: platformFee as any,
+      caretaker_payout: caretakerPayoutAmount as any,
+      status: 'pending',
+    });
+    await this.paymentsRepo.save(payment);
+
+    const today = new Date();
+    const payout = this.caretakerPayoutsRepo.create({
+      caretaker: { id: caretakerId } as any,
+      payout_amount: caretakerPayoutAmount as any,
+      period_start: today as any,
+      period_end: today as any,
+      status: 'pending',
+    });
+    await this.caretakerPayoutsRepo.save(payout);
+
+    return { payment, payout };
   }
 }
