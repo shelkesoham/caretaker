@@ -1,0 +1,50 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Seeker } from '../auth/entities/seeker.entity';
+import { CareRecipient } from '../auth/entities/care-recipient.entity';
+import { CreateCareRecipientDto } from './dto/create-care-recipient.dto';
+
+@Injectable()
+export class CareSeekerService {
+  constructor(
+    @InjectRepository(Seeker) private seekersRepo: Repository<Seeker>,
+    @InjectRepository(CareRecipient) private careRecipientsRepo: Repository<CareRecipient>,
+  ) {}
+
+  async getOrCreateMySeeker(accountId: string) {
+    let seeker = await this.seekersRepo.findOne({ where: { account: { id: accountId } } });
+    if (!seeker) {
+      seeker = this.seekersRepo.create({ account: { id: accountId } as any, seeker_type: 'individual' });
+      seeker = await this.seekersRepo.save(seeker);
+    }
+    return seeker;
+  }
+
+  async createCareRecipient(accountId: string, dto: CreateCareRecipientDto) {
+    const seeker = await this.getOrCreateMySeeker(accountId);
+    const recipient = this.careRecipientsRepo.create({
+      seeker: { id: seeker.id } as any,
+      full_name: dto.full_name,
+      relationship_to_seeker: dto.relationship_to_seeker,
+      is_pwd: dto.is_pwd ?? false,
+      is_self_consenting: true,
+      address_line: dto.address_line,
+      city: dto.city,
+    });
+    const saved = await this.careRecipientsRepo.save(recipient);
+
+    if (dto.latitude != null && dto.longitude != null) {
+      await this.careRecipientsRepo.query(
+        `UPDATE care_seeker.care_recipients SET location = ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography WHERE id = $3`,
+        [dto.longitude, dto.latitude, saved.id],
+      );
+    }
+    return saved;
+  }
+
+  async listMyCareRecipients(accountId: string) {
+    const seeker = await this.getOrCreateMySeeker(accountId);
+    return this.careRecipientsRepo.find({ where: { seeker: { id: seeker.id } } });
+  }
+}
