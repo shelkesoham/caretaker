@@ -37,6 +37,6 @@ export class BookingsController {
   @Post(':id/emergency')
   @Audited('booking_emergency')
   triggerEmergency(@Param('id') id: string, @Req() req: any) {
-    return this.bookingsService.triggerEmergency(id, req.user.sub);
+    return this.bookingsService.triggerEmergency(id, req.user.sub, req.user.role);
   }
 }

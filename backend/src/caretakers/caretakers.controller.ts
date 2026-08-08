@@ -24,6 +24,17 @@ export class CaretakersController {
     );
   }
 
+  // Public-safe trust summary: booleans and dates only, no document contents.
+  // Any authenticated user may read it — this is what powers the family app's
+  // verification badges. Raw verification records stay locked behind
+  // GET /verification/caretakers/:caretakerId (ops_verification / caretaker).
+  // Declared before ':id' for the same reason 'nearby' is.
+  @Get(':id/trust')
+  @Audited('caretaker_trust')
+  getTrust(@Param('id') id: string) {
+    return this.caretakersService.getTrustSummary(id);
+  }
+
   @Get(':id')
   @Audited('caretaker')
   findOne(@Param('id') id: string) {

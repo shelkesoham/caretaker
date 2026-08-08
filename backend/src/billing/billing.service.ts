@@ -5,6 +5,7 @@ import { InsurancePolicy } from './entities/insurance-policy.entity';
 import { CreateInsurancePolicyDto } from './dto/create-insurance-policy.dto';
 import { Payment } from './entities/payment.entity';
 import { CaretakerPayout } from './entities/payout.entity';
+import { calculatePayoutSplit } from './payout.util';
 
 @Injectable()
 export class BillingService {
@@ -46,9 +47,13 @@ export class BillingService {
   }
 
   async recordSessionPayment(bookingId: string, caretakerId: string, grossAmount: number) {
-    const platformTakeRate = 0.18;
-    const platformFee = Math.round(grossAmount * platformTakeRate * 100) / 100;
-    const caretakerPayoutAmount = Math.round((grossAmount - platformFee) * 100) / 100;
+    // Split extracted to payout.util so the dispatch-offer "estimated payout"
+    // shown to a caretaker can't drift from what actually gets written here.
+    const {
+      platformTakeRate,
+      platformFee,
+      caretakerPayout: caretakerPayoutAmount,
+    } = calculatePayoutSplit(grossAmount);
 
     const payment = this.paymentsRepo.create({
       booking: { id: bookingId } as any,

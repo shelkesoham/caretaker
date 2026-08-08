@@ -10,6 +10,55 @@ import { DispatchService } from '../dispatch/dispatch.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { calculateBookingPrice } from './pricing.util';
 
+/**
+ * Both account relations are loaded, for different reasons:
+ *  - caretaker.account so the family app can show a human name and a contact
+ *    number instead of a bare UUID;
+ *  - seeker.account because triggerEmergency has to answer "is this caller
+ *    the owner of this booking", and it can't without the account id.
+ *
+ * Both are stripped down to allowlists in toBookingView before anything
+ * leaves the service.
+ */
+const BOOKING_RELATIONS = {
+  seeker: { account: true },
+  care_recipient: true,
+  caretaker: { account: true },
+} as const;
+
+/**
+ * The caretaker fields a booking response is allowed to carry. Deliberately
+ * an explicit allowlist rather than spreading the Account entity: loading
+ * `caretaker: { account: true }` pulls the full identity row (email, city,
+ * status, timestamps) and none of that belongs in a family-facing payload.
+ *
+ * phone_number IS included, but only once a caretaker has actually accepted
+ * — at that point the two parties are about to be in the same house, so
+ * being able to call each other is the correct behaviour. Before matching,
+ * booking.caretaker is null and there's nothing to expose.
+ */
+export interface BookingCaretakerView {
+  id: string;
+  full_name: string | null;
+  phone_number: string | null;
+  current_tier: string;
+  is_verified: boolean;
+  overall_rating: number | null;
+}
+
+/**
+ * The seeker side is deliberately thinner than the caretaker side. A
+ * caretaker looking at their assigned job needs a name and a number to reach
+ * the household; nobody needs the seeker's full identity row, so account is
+ * reduced to an id reference only.
+ */
+export interface BookingSeekerView {
+  id: string;
+  seeker_type: string;
+  is_nri: boolean;
+  account_id: string | null;
+}
+
 @Injectable()
 export class BookingsService {
   private readonly logger = new Logger(BookingsService.name);
@@ -64,7 +113,7 @@ export class BookingsService {
 
     await this.dispatchService.startSearch(saved.id);
 
-    return this.getBooking(saved.id);
+    return this.toBookingView(await this.getBooking(saved.id));
   }
 
   /**
@@ -75,7 +124,7 @@ export class BookingsService {
    */
   async findOne(id: string, requestingAccountId: string, requestingRole: string) {
     if (requestingRole.startsWith('ops_')) {
-      return this.getBooking(id);
+      return this.toBookingView(await this.getBooking(id));
     }
 
     const where =
@@ -88,17 +137,22 @@ export class BookingsService {
 
     const booking = await this.bookingsRepo.findOne({
       where,
-      relations: { seeker: true, care_recipient: true, caretaker: true },
+      relations: BOOKING_RELATIONS,
     });
     if (!booking) throw new NotFoundException('Booking not found');
-    return booking;
+    return this.toBookingView(booking);
   }
 
-  findAll(status: string | undefined, requestingAccountId: string, requestingRole: string) {
+  async findAll(status: string | undefined, requestingAccountId: string, requestingRole: string) {
     const statusWhere = status ? { status: status as BookingStatus } : {};
 
     if (requestingRole.startsWith('ops_')) {
-      return this.bookingsRepo.find({ where: statusWhere, order: { created_at: 'DESC' } });
+      const all = await this.bookingsRepo.find({
+        where: statusWhere,
+        relations: BOOKING_RELATIONS,
+        order: { created_at: 'DESC' },
+      });
+      return all.map((b) => this.toBookingView(b));
     }
 
     const scope =
@@ -109,11 +163,12 @@ export class BookingsService {
           : null;
     if (!scope) throw new ForbiddenException('You do not have access to bookings');
 
-    return this.bookingsRepo.find({
+    const mine = await this.bookingsRepo.find({
       where: { ...scope, ...statusWhere },
-      relations: { seeker: true, care_recipient: true, caretaker: true },
+      relations: BOOKING_RELATIONS,
       order: { created_at: 'DESC' },
     });
+    return mine.map((b) => this.toBookingView(b));
   }
 
   async cancel(id: string, reason: string | undefined, requestingAccountId: string, requestingRole: string) {
@@ -123,7 +178,8 @@ export class BookingsService {
     }
     booking.status = BookingStatus.CANCELLED;
     booking.cancellation_reason = reason ?? (null as any);
-    return this.bookingsRepo.save(booking);
+    const saved = await this.bookingsRepo.save(booking);
+    return this.toBookingView(saved);
   }
 
   /**
@@ -135,7 +191,7 @@ export class BookingsService {
     if (requestingRole === AccountRole.CARE_SEEKER) {
       const booking = await this.bookingsRepo.findOne({
         where: { id, seeker: { account: { id: requestingAccountId } } },
-        relations: { seeker: true, care_recipient: true, caretaker: true },
+        relations: BOOKING_RELATIONS,
       });
       if (!booking) throw new NotFoundException('Booking not found');
       return booking;
@@ -150,10 +206,40 @@ export class BookingsService {
   private async getBooking(id: string): Promise<Booking> {
     const booking = await this.bookingsRepo.findOne({
       where: { id },
-      relations: { seeker: true, care_recipient: true, caretaker: true },
+      relations: BOOKING_RELATIONS,
     });
     if (!booking) throw new NotFoundException('Booking not found');
     return booking;
+  }
+
+  /**
+   * Maps a booking entity to its API shape. The only reason this exists is
+   * the account relations: we need the caretaker's name and phone in the
+   * family app, but loading that drags whole identity rows along, so every
+   * read path funnels through here to strip them back to allowlists.
+   */
+  private toBookingView(booking: Booking): any {
+    const caretaker: BookingCaretakerView | null = booking.caretaker
+      ? {
+          id: booking.caretaker.id,
+          full_name: booking.caretaker.account?.full_name ?? null,
+          phone_number: booking.caretaker.account?.phone_number ?? null,
+          current_tier: booking.caretaker.current_tier,
+          is_verified: booking.caretaker.is_verified,
+          overall_rating: booking.caretaker.overall_rating ?? null,
+        }
+      : null;
+
+    const seeker: BookingSeekerView | null = booking.seeker
+      ? {
+          id: booking.seeker.id,
+          seeker_type: booking.seeker.seeker_type,
+          is_nri: booking.seeker.is_nri,
+          account_id: booking.seeker.account?.id ?? null,
+        }
+      : null;
+
+    return { ...booking, caretaker, seeker };
   }
 
   /**
@@ -163,18 +249,46 @@ export class BookingsService {
    * caught and logged at two layers — inside notifyOnCallContact itself,
    * and again here at the call site — so even a completely broken
    * notification function can never block or fail this flow.
+   *
+   * ACCESS DECISION (Phase 5, Step 6 — previously unbounded):
+   * Reporting an emergency is never blocked, for anyone authenticated. That
+   * is Phase 3's principle and it stands. But flipping a booking to
+   * emergency_escalated is destructive to a session, and until now ANY
+   * authenticated user holding a booking UUID could do it to a stranger's
+   * visit. So the two effects are now split:
+   *   - party to the booking (seeker / assigned caretaker) or ops
+   *       -> incident created AND booking escalated (unchanged behaviour)
+   *   - anyone else
+   *       -> incident STILL created and ops STILL notified, but the booking
+   *          status is left alone. Nothing is silently swallowed; a real
+   *          third-party report reaches ops through the incident record.
    */
-  async triggerEmergency(bookingId: string, reportedByAccountId: string) {
+  async triggerEmergency(bookingId: string, reportedByAccountId: string, requestingRole?: string) {
     const booking = await this.getBooking(bookingId);
 
+    const isSeeker = booking.seeker?.account?.id === reportedByAccountId;
+    const isCaretaker = booking.caretaker?.account?.id === reportedByAccountId;
+    const isOps = (requestingRole ?? '').startsWith('ops_');
+    const isPartyToBooking = isSeeker || isCaretaker || isOps;
+
+    // Always first, always unconditional — an emergency report is never gated.
     const incident = await this.incidentsService.createEmergencyIncident(
       bookingId,
       reportedByAccountId,
-      'Emergency button triggered during active booking',
+      isPartyToBooking
+        ? 'Emergency button triggered during active booking'
+        : 'Emergency reported by a third party not attached to this booking',
     );
 
-    booking.status = BookingStatus.EMERGENCY_ESCALATED;
-    await this.bookingsRepo.save(booking);
+    if (isPartyToBooking) {
+      booking.status = BookingStatus.EMERGENCY_ESCALATED;
+      await this.bookingsRepo.save(booking);
+    } else {
+      this.logger.warn(
+        `Emergency on booking ${bookingId} reported by non-party account ${reportedByAccountId}; ` +
+          `incident ${incident.id} created but booking status left unchanged.`,
+      );
+    }
 
     try {
       this.notifyOnCallContact(bookingId, incident.id);
@@ -182,7 +296,7 @@ export class BookingsService {
       this.logger.error(`Notification call itself failed unexpectedly for booking ${bookingId}: ${err.message}`);
     }
 
-    return { incident, booking };
+    return { incident, booking: this.toBookingView(booking), status_changed: isPartyToBooking };
   }
 
   /**

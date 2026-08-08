@@ -36,6 +36,51 @@ export class SessionsService {
     }
   }
 
+  /**
+   * Read access to a booking's session data: the owning seeker, the assigned
+   * caretaker, or ops. Broader than assertIsAssignedCaretaker (which guards
+   * writes) because the family genuinely needs to see the visit as it happens
+   * — that's the whole point of the live-tracking screen.
+   */
+  private assertCanView(booking: Booking, accountId: string, role: string) {
+    const isSeeker = booking.seeker?.account?.id === accountId;
+    const isCaretaker = booking.caretaker?.account?.id === accountId;
+    if (!isSeeker && !isCaretaker && !role.startsWith('ops_')) {
+      throw new ForbiddenException('You do not have access to this booking');
+    }
+  }
+
+  /**
+   * The visit timeline. location_ping rows are excluded by default — during a
+   * two-hour session there are hundreds of them and they'd bury the task logs
+   * and photo check-ins that the family actually cares about. Pass an explicit
+   * ?type=location_ping to get them.
+   */
+  async listEvents(bookingId: string, accountId: string, role: string, type?: SessionEventType) {
+    if (type && !Object.values(SessionEventType).includes(type)) {
+      // Would otherwise reach Postgres as an invalid enum literal and 500.
+      throw new BadRequestException(
+        `Invalid event type "${type}". Valid types: ${Object.values(SessionEventType).join(', ')}`,
+      );
+    }
+
+    const booking = await this.findBookingOrThrow(bookingId);
+    this.assertCanView(booking, accountId, role);
+
+    const qb = this.sessionEventsRepo
+      .createQueryBuilder('event')
+      .where('event.booking_id = :bookingId', { bookingId })
+      .orderBy('event.event_time', 'ASC');
+
+    if (type) {
+      qb.andWhere('event.event_type = :type', { type });
+    } else {
+      qb.andWhere('event.event_type != :ping', { ping: SessionEventType.LOCATION_PING });
+    }
+
+    return qb.getMany();
+  }
+
   async checkin(bookingId: string, accountId: string, role: string) {
     const booking = await this.findBookingOrThrow(bookingId);
     this.assertIsAssignedCaretaker(booking, accountId, role);
@@ -70,6 +115,13 @@ export class SessionsService {
         'EX',
         LOCATION_CACHE_TTL_SECONDS,
       );
+
+      // Phase 5 gap #1: the raw UPDATE above sets the geography point, but
+      // `saved` is the pre-update object, so the response used to come back
+      // with location: null even though the row was correct. Re-fetch so what
+      // the client sees matches what's actually stored.
+      const refreshed = await this.sessionEventsRepo.findOne({ where: { id: saved.id } });
+      if (refreshed) return refreshed;
     }
 
     return saved;
@@ -77,11 +129,7 @@ export class SessionsService {
 
   async getLatestLocation(bookingId: string, accountId: string, role: string) {
     const booking = await this.findBookingOrThrow(bookingId);
-    const isSeeker = booking.seeker?.account?.id === accountId;
-    const isCaretaker = booking.caretaker?.account?.id === accountId;
-    if (!isSeeker && !isCaretaker && !role.startsWith('ops_')) {
-      throw new ForbiddenException('You do not have access to this booking');
-    }
+    this.assertCanView(booking, accountId, role);
 
     const cached = await this.redis.get(`booking:location:${bookingId}`);
     if (cached) {
