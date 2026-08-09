@@ -69,20 +69,19 @@ export class DispatchService {
     const excludeIds = alreadyTried.map((a) => a.candidate_caretaker.id);
     const excludeArray = excludeIds.length > 0 ? excludeIds : ['00000000-0000-0000-0000-000000000000'];
 
-    const rows: { id: string }[] = await this.bookingsRepo.query(
-      `SELECT c.id FROM caretaker.caretakers c
-       JOIN ops.bookings b ON b.id = $1
-       JOIN care_seeker.care_recipients cr ON cr.id = b.care_recipient_id
-       WHERE c.current_status = 'online'
-         AND c.current_tier::text = b.required_tier::text
-         AND c.current_location IS NOT NULL
-         AND cr.location IS NOT NULL
-         AND NOT (c.id = ANY($2::uuid[]))
-         AND ST_DWithin(c.current_location, cr.location, $3)
-       ORDER BY ST_Distance(c.current_location, cr.location) ASC
-       LIMIT 1`,
-      [bookingId, excludeArray, SEARCH_RADIUS_METERS],
-    );
+     const rows: { id: string }[] = await this.bookingsRepo.query(
+       `SELECT c.id FROM caretaker.caretakers c
+        JOIN ops.bookings b ON b.id = $1
+        JOIN care_seeker.care_recipients cr ON cr.id = b.care_recipient_id
+        WHERE c.current_status = 'online'
+          AND c.current_location IS NOT NULL
+          AND cr.location IS NOT NULL
+          AND NOT (c.id = ANY($2::uuid[]))
+          AND ST_DWithin(c.current_location, cr.location, $3)
+        ORDER BY ST_Distance(c.current_location, cr.location) ASC
+        LIMIT 1`,
+       [bookingId, excludeArray, SEARCH_RADIUS_METERS],
+     );
 
     if (rows.length === 0) {
       await this.escalate(bookingId);

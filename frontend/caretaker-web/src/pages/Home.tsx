@@ -35,6 +35,7 @@ import {
 export function Home() {
   const { accountId } = useAuth();
   const [caretaker, setCaretaker] = useState<CaretakerMe | null>(null);
+  const [locationPermission, setLocationPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
 
   const meFetcher = useCallback(() => getMyCaretaker(), []);
   const { data: me, loading: meLoading, error: meError, refetch: refetchMe } = useAsync(meFetcher, [accountId]);
@@ -42,6 +43,51 @@ export function Home() {
   useEffect(() => {
     if (me) setCaretaker(me);
   }, [me]);
+
+  // Push location only after the user grants permission via button click.
+  // Browsers won't show the permission prompt without a user gesture.
+  useEffect(() => {
+    if (!caretaker || locationPermission !== 'granted') return;
+
+    const pushLocation = () => {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            await updateLocation(caretaker.id, pos.coords.latitude, pos.coords.longitude);
+          } catch {
+            // silent — location push is best-effort
+          }
+        },
+        () => {},
+        { enableHighAccuracy: true, timeout: 15000 },
+      );
+    };
+
+    // Push immediately
+    pushLocation();
+
+    // While online, refresh every 30s so dispatch always has a fresh location
+    const intervalMs = caretaker.current_status === 'online' ? 30000 : 0;
+    if (intervalMs === 0) return;
+
+    const timer = setInterval(pushLocation, intervalMs);
+    return () => clearInterval(timer);
+  }, [caretaker?.id, caretaker?.current_status, locationPermission]);
+
+  const requestLocation = () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        setLocationPermission('granted');
+        if (caretaker) {
+          await updateLocation(caretaker.id, pos.coords.latitude, pos.coords.longitude);
+        }
+      },
+      () => setLocationPermission('denied'),
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  };
 
   if (meLoading && !caretaker) return <div className="page"><Loading label="Loading your profile" /></div>;
   if (meError && !caretaker) return (
@@ -56,8 +102,36 @@ export function Home() {
 
   return (
     <div className="page stack-lg">
+      {locationPermission !== 'granted' && (
+        <LocationPermissionCard onAllow={requestLocation} denied={locationPermission === 'denied'} />
+      )}
       <AvailabilityCard caretaker={caretaker} onChanged={setCaretaker} />
       <OffersSection currentStatus={caretaker.current_status} />
+    </div>
+  );
+}
+
+function LocationPermissionCard({ onAllow, denied }: { onAllow: () => void; denied: boolean }) {
+  return (
+    <div className="card stack-sm" style={{ borderColor: denied ? 'var(--danger)' : 'var(--primary)' }}>
+      <div className="row">
+        <IconMapPin size={18} style={{ color: 'var(--primary)' }} />
+        <span className="strong">Enable location access</span>
+      </div>
+      <p className="small muted">
+        CareLink needs your location so families nearby can find you for care visits.
+        Your location is only shared while you're online.
+      </p>
+      {denied && (
+        <div className="alert alert-error">
+          <IconAlert size={16} />
+          <span className="small">Location blocked. Please enable it in your browser settings, then click again.</span>
+        </div>
+      )}
+      <button className="btn btn-block" onClick={onAllow}>
+        <IconMapPin size={16} />
+        {denied ? 'Try again' : 'Allow location access'}
+      </button>
     </div>
   );
 }
@@ -197,7 +271,6 @@ function TrustSummary({ trust }: { trust: any }) {
   const checks = [
     { label: 'Aadhaar', verified: trust.aadhaar_verified },
     { label: 'Police check', verified: trust.police_check_verified },
-    { label: 'Reference', verified: trust.reference_checked },
   ];
 
   const missing = checks.filter((c) => !c.verified);

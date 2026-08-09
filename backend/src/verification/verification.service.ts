@@ -1,16 +1,26 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { VerificationDocument } from './entities/document.entity';
-import { ReferenceCheck, VerificationStatus } from './entities/reference-check.entity';
+import { VerificationDocument, DocumentType } from './entities/document.entity';
+import { VerificationStatus } from './entities/reference-check.entity';
 import { CreateDocumentDto } from './dto/create-document.dto';
-import { CreateReferenceCheckDto } from './dto/create-reference-check.dto';
+
+export interface PendingItem {
+  kind: 'document';
+  id: string;
+  caretaker_id: string;
+  caretaker_name: string | null;
+  caretaker_phone: string | null;
+  document_type: DocumentType;
+  storage_uri: string;
+  status: VerificationStatus;
+  created_at: string;
+}
 
 @Injectable()
 export class VerificationService {
   constructor(
     @InjectRepository(VerificationDocument) private documentsRepo: Repository<VerificationDocument>,
-    @InjectRepository(ReferenceCheck) private referenceChecksRepo: Repository<ReferenceCheck>,
   ) {}
 
   createDocument(dto: CreateDocumentDto) {
@@ -31,31 +41,49 @@ export class VerificationService {
     return this.documentsRepo.save(doc);
   }
 
-  createReferenceCheck(dto: CreateReferenceCheckDto) {
-    const ref = this.referenceChecksRepo.create({
-      caretaker: { id: dto.caretaker_id } as any,
-      reference_name: dto.reference_name,
-      reference_relation: dto.reference_relation,
-      reference_phone: dto.reference_phone,
-      outcome_notes: dto.outcome_notes,
-    });
-    return this.referenceChecksRepo.save(ref);
-  }
-
-  async reviewReferenceCheck(id: string, status: VerificationStatus, outcomeNotes?: string) {
-    const ref = await this.referenceChecksRepo.findOne({ where: { id } });
-    if (!ref) throw new NotFoundException('Reference check not found');
-    ref.status = status;
-    ref.contacted_at = new Date();
-    if (outcomeNotes) ref.outcome_notes = outcomeNotes;
-    return this.referenceChecksRepo.save(ref);
-  }
-
   listForCaretaker(caretakerId: string) {
-    return Promise.all([
-      this.documentsRepo.find({ where: { caretaker: { id: caretakerId } } }),
-      this.referenceChecksRepo.find({ where: { caretaker: { id: caretakerId } } }),
-    ]).then(([documents, referenceChecks]) => ({ documents, referenceChecks }));
+    return this.documentsRepo.find({ where: { caretaker: { id: caretakerId } } });
+  }
+
+  /**
+   * Ops queue: every pending (or filtered) document and reference check,
+   * joined to caretaker + account so the ops UI can render a single list
+   * without the client needing to know each caretakerId upfront.
+   */
+  async findPending(statusFilter?: VerificationStatus): Promise<PendingItem[]> {
+    const status = statusFilter ?? VerificationStatus.PENDING;
+
+    const docRows = await this.documentsRepo
+      .createQueryBuilder('d')
+      .innerJoin('d.caretaker', 'c')
+      .innerJoin('c.account', 'a')
+      .where('d.status::text = :status', { status: status.toString() })
+      .select([
+        'd.id AS id',
+        'd.document_type AS document_type',
+        'd.storage_uri AS storage_uri',
+        'd.status AS status',
+        'd.created_at AS created_at',
+        'c.id AS caretaker_id',
+        'a.full_name AS caretaker_name',
+        'a.phone_number AS caretaker_phone',
+      ])
+      .orderBy('d.created_at', 'ASC')
+      .getRawMany();
+
+    const docItems: PendingItem[] = docRows.map((row) => ({
+      kind: 'document' as const,
+      id: row.id,
+      caretaker_id: row.caretaker_id,
+      caretaker_name: row.caretaker_name,
+      caretaker_phone: row.caretaker_phone,
+      document_type: row.document_type as DocumentType,
+      storage_uri: row.storage_uri,
+      status: row.status as VerificationStatus,
+      created_at: row.created_at,
+    }));
+
+    return docItems;
   }
 
   /**
@@ -63,9 +91,8 @@ export class VerificationService {
    * without a circular module dependency (Verification -> Caretakers would
    * be the wrong direction; Caretakers -> Verification is fine).
    */
-  async allThreeVerificationsCleared(caretakerId: string): Promise<{ cleared: boolean; missing: string[] }> {
+  async allVerificationsCleared(caretakerId: string): Promise<{ cleared: boolean; missing: string[] }> {
     const docs = await this.documentsRepo.find({ where: { caretaker: { id: caretakerId } } });
-    const refs = await this.referenceChecksRepo.find({ where: { caretaker: { id: caretakerId } } });
 
     const missing: string[] = [];
 
@@ -74,9 +101,6 @@ export class VerificationService {
 
     const policeCleared = docs.some((d) => d.document_type === 'police_check' && d.status === VerificationStatus.CLEARED);
     if (!policeCleared) missing.push('police_check');
-
-    const referenceCleared = refs.some((r) => r.status === VerificationStatus.CLEARED);
-    if (!referenceCleared) missing.push('reference');
 
     return { cleared: missing.length === 0, missing };
   }

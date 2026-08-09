@@ -66,7 +66,6 @@ export interface CaretakerTrust {
   is_verified: boolean;
   aadhaar_verified: boolean;
   police_check_verified: boolean;
-  reference_checked: boolean;
   tier: CaretakerTier;
   certification_valid_until: string | null;
   years_experience: number | null;
@@ -170,6 +169,7 @@ export interface EmergencyResult {
 
 export interface VerificationDocument {
   id: string;
+  caretaker_id: string;
   document_type: 'aadhaar' | 'police_check';
   storage_uri: string;
   status: 'pending' | 'cleared' | 'failed';
@@ -179,22 +179,7 @@ export interface VerificationDocument {
   created_at: string;
 }
 
-export interface ReferenceCheck {
-  id: string;
-  reference_name: string;
-  reference_relation: string;
-  reference_phone: string;
-  contacted_at: string | null;
-  outcome_notes: string | null;
-  status: 'pending' | 'cleared' | 'failed';
-}
-
-export interface VerificationRecords {
-  documents: VerificationDocument[];
-  referenceChecks: ReferenceCheck[];
-}
-
-export type MissingVerification = 'aadhaar' | 'police_check' | 'reference';
+export type MissingVerification = 'aadhaar' | 'police_check';
 
 export const TERMINAL_STATUSES: BookingStatus[] = [
   'completed',

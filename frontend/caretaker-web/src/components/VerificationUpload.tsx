@@ -18,8 +18,8 @@ interface VerificationUploadProps {
 export function VerificationUpload({ caretakerId, missing, onUploaded }: VerificationUploadProps) {
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const recordsFetcher = useCallbackGetRecords(caretakerId, refreshKey);
-  const { data: records, loading, error, refetch } = useAsync(recordsFetcher);
+   const recordsFetcher = useCallbackGetRecords(caretakerId, refreshKey);
+   const { data: records, loading, error, refetch } = useAsync(recordsFetcher);
 
   const refresh = () => {
     setRefreshKey((k) => k + 1);
@@ -49,7 +49,7 @@ export function VerificationUpload({ caretakerId, missing, onUploaded }: Verific
               description="Upload a clear photo of your Aadhaar card"
               documentType="aadhaar"
               caretakerId={caretakerId}
-              existingDoc={records.documents.find((d) => d.document_type === 'aadhaar')}
+               existingDoc={records.find((d) => d.document_type === 'aadhaar')}
               onUploaded={refresh}
             />
           )}
@@ -60,14 +60,12 @@ export function VerificationUpload({ caretakerId, missing, onUploaded }: Verific
               description="Upload your police verification certificate"
               documentType="police_check"
               caretakerId={caretakerId}
-              existingDoc={records.documents.find((d) => d.document_type === 'police_check')}
+               existingDoc={records.find((d) => d.document_type === 'police_check')}
               onUploaded={refresh}
             />
           )}
 
-          {missing.includes('reference') && (
-            <ReferenceStatus checks={records.referenceChecks} />
-          )}
+
         </div>
       )}
 
@@ -213,46 +211,4 @@ function DocumentUploadRow({
   );
 }
 
-function ReferenceStatus({ checks }: { checks: any[] }) {
-  const cleared = checks.filter((c) => c.status === 'cleared').length;
-  const pending = checks.filter((c) => c.status === 'pending').length;
 
-  if (cleared > 0) {
-    return (
-      <div className="card stack-xs" style={{ background: 'var(--success-soft)' }}>
-        <div className="row">
-          <IconCheck size={16} style={{ color: 'var(--success)' }} />
-          <span className="small strong">Reference</span>
-          <span className="spacer" />
-          <span className="badge badge-success">Cleared</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (pending > 0) {
-    return (
-      <div className="card stack-xs" style={{ background: 'var(--warning-soft)' }}>
-        <div className="row">
-          <IconSpinner size={16} style={{ color: 'var(--warning)' }} />
-          <span className="small strong">Reference</span>
-          <span className="spacer" />
-          <span className="badge badge-warning">Ops contacting reference</span>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="card stack-xs" style={{ background: 'var(--bg-sunken)' }}>
-      <div className="row">
-        <IconShield size={16} style={{ color: 'var(--text-muted)' }} />
-        <div className="stack stack-xs" style={{ flex: 1 }}>
-          <span className="small strong">Reference</span>
-          <span className="tiny muted">Our ops team will contact you to collect a reference. No action needed from your side.</span>
-        </div>
-        <span className="badge badge-warning">Pending ops</span>
-      </div>
-    </div>
-  );
-}

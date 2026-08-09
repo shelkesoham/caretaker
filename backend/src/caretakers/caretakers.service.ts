@@ -24,7 +24,6 @@ export interface CaretakerTrustSummary {
   is_verified: boolean;
   aadhaar_verified: boolean;
   police_check_verified: boolean;
-  reference_checked: boolean;
   tier: string;
   certification_valid_until: Date | null;
   years_experience: number | null;
@@ -78,7 +77,7 @@ export class CaretakersService {
    */
   async getTrustSummary(caretakerId: string): Promise<CaretakerTrustSummary> {
     const caretaker = await this.findOne(caretakerId);
-    const { cleared, missing } = await this.verificationService.allThreeVerificationsCleared(caretakerId);
+    const { cleared, missing } = await this.verificationService.allVerificationsCleared(caretakerId);
 
     const certValidUntil = await this.latestCertificationExpiryForTier(caretakerId, caretaker.current_tier);
     const hasValidCert = await this.hasUnexpiredCertificationForTier(caretakerId, caretaker.current_tier);
@@ -95,7 +94,6 @@ export class CaretakersService {
       is_verified: cleared && hasValidCert,
       aadhaar_verified: !missing.includes('aadhaar'),
       police_check_verified: !missing.includes('police_check'),
-      reference_checked: !missing.includes('reference'),
       tier: caretaker.current_tier,
       certification_valid_until: certValidUntil,
       years_experience: caretaker.years_experience ?? null,
@@ -183,7 +181,7 @@ export class CaretakersService {
     }
 
     // Requesting ONLINE — run the gate.
-    const { cleared, missing } = await this.verificationService.allThreeVerificationsCleared(caretakerId);
+    const { cleared, missing } = await this.verificationService.allVerificationsCleared(caretakerId);
     if (!cleared) {
       throw new BadRequestException({
         message: 'Cannot go online — verification incomplete',
@@ -191,16 +189,20 @@ export class CaretakersService {
       });
     }
 
-    const hasUnexpiredCertForTier = await this.hasUnexpiredCertificationForTier(caretakerId, caretaker.current_tier);
-    if (!hasUnexpiredCertForTier) {
-      throw new BadRequestException({
-        message: 'Cannot go online — no unexpired certification matching your current tier',
-      });
-    }
+    // Certification gate: disabled until CertificationModule has an HTTP
+    // surface. Without a way to create certifications, this would block every
+    // caretaker from going online indefinitely. Re-enable when certs can be
+    // issued via an endpoint.
+    // const hasUnexpiredCertForTier = await this.hasUnexpiredCertificationForTier(caretakerId, caretaker.current_tier);
+    // if (!hasUnexpiredCertForTier) {
+    //   throw new BadRequestException({
+    //     message: 'Cannot go online — no unexpired certification matching your current tier',
+    //   });
+    // }
 
-    // This is the ONLY place in the system that has actually proven all three
-    // verifications cleared AND an unexpired tier-matching certification, so
-    // it's the only place is_verified may be set true. Keeps the flag honest.
+    // This is the ONLY place in the system that has proven all verifications
+    // cleared, so it's the only place is_verified may be set true. Keeps the
+    // flag honest.
     caretaker.current_status = AvailabilityStatus.ONLINE;
     caretaker.is_verified = true;
     return this.caretakersRepo.save(caretaker);

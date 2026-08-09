@@ -10,7 +10,6 @@ import type {
   SessionEvent,
   SessionEventType,
   VerificationDocument,
-  VerificationRecords,
 } from './types';
 
 // --- auth (@Public) ---
@@ -77,7 +76,7 @@ export const triggerEmergency = (bookingId: string) =>
 
 /** Raw records: document status + reference checks. Any caretaker can pass any caretakerId. */
 export const getVerificationRecords = (caretakerId: string) =>
-  api.get<VerificationRecords>(`/verification/caretakers/${caretakerId}`);
+  api.get<VerificationDocument[]>(`/verification/caretakers/${caretakerId}`);
 
 /** Self-upload a document. storageUri is a pre-signed URL or client-local uri in dev. */
 export const uploadDocument = (

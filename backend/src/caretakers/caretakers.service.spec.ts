@@ -25,7 +25,7 @@ describe('CaretakersService — gating rule', () => {
       find: jest.fn(),
     };
     verificationService = {
-      allThreeVerificationsCleared: jest.fn(),
+      allVerificationsCleared: jest.fn(),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -51,7 +51,7 @@ describe('CaretakersService — gating rule', () => {
       current_status: AvailabilityStatus.OFFLINE,
     });
     (
-      verificationService.allThreeVerificationsCleared as jest.Mock
+      verificationService.allVerificationsCleared as jest.Mock
     ).mockResolvedValue({
       cleared: false,
       missing: ['reference'],
@@ -70,7 +70,7 @@ describe('CaretakersService — gating rule', () => {
       current_status: AvailabilityStatus.OFFLINE,
     });
     (
-      verificationService.allThreeVerificationsCleared as jest.Mock
+      verificationService.allVerificationsCleared as jest.Mock
     ).mockResolvedValue({
       cleared: true,
       missing: [],
@@ -96,7 +96,7 @@ describe('CaretakersService — gating rule', () => {
       current_status: AvailabilityStatus.OFFLINE,
     });
     (
-      verificationService.allThreeVerificationsCleared as jest.Mock
+      verificationService.allVerificationsCleared as jest.Mock
     ).mockResolvedValue({
       cleared: true,
       missing: [],
@@ -125,7 +125,7 @@ describe('CaretakersService — gating rule', () => {
       is_verified: false,
     });
     (
-      verificationService.allThreeVerificationsCleared as jest.Mock
+      verificationService.allVerificationsCleared as jest.Mock
     ).mockResolvedValue({
       cleared: true,
       missing: [],
@@ -155,7 +155,7 @@ describe('CaretakersService — gating rule', () => {
     };
     caretakersRepo.findOne.mockResolvedValue(caretaker);
     (
-      verificationService.allThreeVerificationsCleared as jest.Mock
+      verificationService.allVerificationsCleared as jest.Mock
     ).mockResolvedValue({
       cleared: false,
       missing: ['police_check'],
@@ -181,7 +181,7 @@ describe('CaretakersService — self-service bootstrap and trust summary', () =>
       create: jest.fn((c) => c),
     };
     certificationsRepo = { find: jest.fn().mockResolvedValue([]) };
-    verificationService = { allThreeVerificationsCleared: jest.fn() };
+    verificationService = { allVerificationsCleared: jest.fn() };
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -242,7 +242,7 @@ describe('CaretakersService — self-service bootstrap and trust summary', () =>
       overall_rating: 4.5,
     });
     (
-      verificationService.allThreeVerificationsCleared as jest.Mock
+      verificationService.allVerificationsCleared as jest.Mock
     ).mockResolvedValue({
       cleared: false,
       missing: ['police_check'],
@@ -255,7 +255,6 @@ describe('CaretakersService — self-service bootstrap and trust summary', () =>
     const summary: any = await service.getTrustSummary('c1');
 
     expect(summary.aadhaar_verified).toBe(true);
-    expect(summary.reference_checked).toBe(true);
     expect(summary.police_check_verified).toBe(false);
     // Computed live: the stored is_verified column says true, but a
     // verification is genuinely missing, so the summary must say false.
@@ -279,7 +278,7 @@ describe('CaretakersService — self-service bootstrap and trust summary', () =>
       overall_rating: 4.5,
     });
     (
-      verificationService.allThreeVerificationsCleared as jest.Mock
+      verificationService.allVerificationsCleared as jest.Mock
     ).mockResolvedValue({
       cleared: true,
       missing: [],
@@ -304,7 +303,7 @@ describe('CaretakersService — self-service bootstrap and trust summary', () =>
       is_verified: true, // stale stored column
     });
     (
-      verificationService.allThreeVerificationsCleared as jest.Mock
+      verificationService.allVerificationsCleared as jest.Mock
     ).mockResolvedValue({
       cleared: true,
       missing: [],
