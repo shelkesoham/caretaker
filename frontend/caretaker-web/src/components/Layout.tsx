@@ -19,11 +19,10 @@ export function Layout() {
   return (
     <div style={{ minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
       <header
+        className="glass"
         style={{
           height: 'var(--header-height)',
           borderBottom: '1px solid var(--border)',
-          background: 'rgba(255,255,255,0.85)',
-          backdropFilter: 'blur(10px)',
           position: 'sticky',
           top: 0,
           zIndex: 500,
@@ -33,18 +32,8 @@ export function Layout() {
           className="row-between"
           style={{ maxWidth: 1120, margin: '0 auto', padding: '0 24px', height: '100%' }}
         >
-          <NavLink to="/" className="row" style={{ gap: 9, textDecoration: 'none' }}>
-            <span
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 9,
-                background: 'var(--primary)',
-                color: '#fff',
-                display: 'grid',
-                placeItems: 'center',
-              }}
-            >
+          <NavLink to="/" className="row" style={{ gap: 10, textDecoration: 'none' }}>
+            <span className="logo-mark">
               <IconHeart size={17} />
             </span>
             <span style={{ fontWeight: 700, fontSize: '1.06rem', color: 'var(--text)' }}>

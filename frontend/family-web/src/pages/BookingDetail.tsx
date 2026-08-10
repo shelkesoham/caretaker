@@ -143,18 +143,19 @@ export function BookingDetail() {
 
       {/* --- caretaker --- */}
       {booking.caretaker && (
-        <div className="card stack stack-md">
+        <div className="card card-lift stack stack-md">
           <div className="row" style={{ gap: 13 }}>
             <span
               style={{
                 width: 48,
                 height: 48,
                 borderRadius: '50%',
-                background: 'var(--primary-soft)',
+                background: 'linear-gradient(135deg, var(--primary-soft) 0%, var(--bg-sunken) 100%)',
                 color: 'var(--primary)',
                 display: 'grid',
                 placeItems: 'center',
                 flexShrink: 0,
+                boxShadow: '0 2px 8px rgba(15, 100, 102, 0.12)',
               }}
             >
               <IconUser size={23} />

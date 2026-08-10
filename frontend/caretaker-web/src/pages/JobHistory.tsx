@@ -47,7 +47,7 @@ export function JobHistory() {
         </div>
       )}
 
-      <div className="stack stack-sm">
+      <div className="stack stack-sm stagger">
         {bookings.map((b) => (
           <BookingRow key={b.id} booking={b} />
         ))}

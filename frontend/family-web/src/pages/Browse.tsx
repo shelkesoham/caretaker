@@ -95,16 +95,7 @@ export function Browse() {
                 <button
                   key={f.value}
                   onClick={() => setTier(f.value)}
-                  style={{
-                    padding: '7px 15px',
-                    borderRadius: 'var(--radius-full)',
-                    border: `1.5px solid ${selected ? 'var(--primary)' : 'var(--border)'}`,
-                    background: selected ? 'var(--primary)' : 'var(--bg-elevated)',
-                    color: selected ? '#fff' : 'var(--text)',
-                    fontWeight: 600,
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                  }}
+                  className={`chip ${selected ? 'chip-active' : ''}`}
                 >
                   {f.label}
                 </button>
@@ -149,7 +140,7 @@ export function Browse() {
       ) : (
         <div className="grid-2">
           {(nearby.data ?? []).map((c) => (
-            <div key={c.id} className="card stack stack-sm">
+            <div key={c.id} className="card card-lift stack stack-sm">
               <div className="row-between">
                 <div className="row" style={{ gap: 11 }}>
                   <span
@@ -157,10 +148,11 @@ export function Browse() {
                       width: 40,
                       height: 40,
                       borderRadius: '50%',
-                      background: 'var(--primary-soft)',
+                      background: 'linear-gradient(135deg, var(--primary-soft) 0%, var(--bg-sunken) 100%)',
                       color: 'var(--primary)',
                       display: 'grid',
                       placeItems: 'center',
+                      boxShadow: '0 2px 8px rgba(15, 100, 102, 0.1)',
                     }}
                   >
                     <IconUser size={19} />

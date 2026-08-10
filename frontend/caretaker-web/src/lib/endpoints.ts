@@ -34,6 +34,9 @@ export const updateStatus = (caretakerId: string, status: CaretakerStatus) =>
 export const updateLocation = (caretakerId: string, latitude: number, longitude: number) =>
   api.patch<CaretakerMe>(`/caretakers/${caretakerId}/location`, { latitude, longitude });
 
+export const updateProfile = (caretakerId: string, profile: Partial<CaretakerMe>) =>
+  api.patch<CaretakerMe>(`/caretakers/${caretakerId}/profile`, profile);
+
 export const getCaretakerTrust = (caretakerId: string) =>
   api.get<CaretakerTrust>(`/caretakers/${caretakerId}/trust`);
 
@@ -78,16 +81,21 @@ export const triggerEmergency = (bookingId: string) =>
 export const getVerificationRecords = (caretakerId: string) =>
   api.get<VerificationDocument[]>(`/verification/caretakers/${caretakerId}`);
 
-/** Self-upload a document. storageUri is a pre-signed URL or client-local uri in dev. */
 export const uploadDocument = (
   caretakerId: string,
   documentType: 'aadhaar' | 'police_check',
   storageUri: string,
+  fileData: string,
+  fileName: string,
+  mimeType: string,
 ) =>
   api.post<VerificationDocument>('/verification/documents', {
     caretaker_id: caretakerId,
     document_type: documentType,
     storage_uri: storageUri,
+    file_data: fileData,
+    file_name: fileName,
+    mime_type: mimeType,
   });
 
 // Reference checks are ops-only — POST /verification/reference-checks requires OPS_VERIFICATION.

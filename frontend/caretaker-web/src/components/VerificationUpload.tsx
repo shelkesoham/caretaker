@@ -87,6 +87,19 @@ function useCallbackGetRecords(caretakerId: string, _refreshKey: number) {
   return () => getVerificationRecords(caretakerId);
 }
 
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      const base64 = result.split(',')[1];
+      resolve(base64);
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
 function DocumentUploadRow({
   label,
   description,
@@ -106,11 +119,9 @@ function DocumentUploadRow({
   const [fileName, setFileName] = useState<string | null>(null);
 
   const upload = useAction(async (file: File) => {
-    // In production this uploads to blob storage first; here we pass a local
-    // object URL as the storage_uri so the backend has something to store.
-    // The ops review screen can use the file's name to identify it.
     const storageUri = `carelink-local://${caretakerId}/${documentType}/${file.name}`;
-    await uploadDocument(caretakerId, documentType, storageUri);
+    const fileData = await readFileAsBase64(file);
+    await uploadDocument(caretakerId, documentType, storageUri, fileData, file.name, file.type);
     onUploaded();
   });
 

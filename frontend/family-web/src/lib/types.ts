@@ -53,11 +53,49 @@ export interface Seeker {
 export interface CareRecipient {
   id: string;
   full_name: string;
+  age: number | null;
   relationship_to_seeker: string | null;
+  gender: string | null;
+  profile_photo_url: string | null;
+  preferred_language: string | null;
+  date_of_birth: string | null;
   is_pwd: boolean;
   address_line: string | null;
   city: string | null;
   location: { type: string; coordinates: [number, number] } | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
+  emergency_contact_relationship: string | null;
+  secondary_emergency_contact_name: string | null;
+  secondary_emergency_contact_phone: string | null;
+  preferred_hospital: string | null;
+  care_requirements: { id: string; label: string }[] | null;
+  special_instructions: string | null;
+  food_preferences: {
+    diet_type?: string;
+    allergies?: string[];
+    meal_timings?: { breakfast?: string; lunch?: string; dinner?: string };
+    dietary_restrictions?: string;
+    food_preferences?: string;
+    sleeping_preferences?: string;
+    communication_preferences?: string;
+  } | null;
+  home_info: {
+    floor_number?: string;
+    lift_available?: boolean;
+    parking_info?: string;
+    entry_instructions?: string;
+    doorbell_instructions?: string;
+    security_instructions?: string;
+    reporting_location?: string;
+    accessibility_info?: string;
+  } | null;
+  caretaker_preferences: {
+    gender?: string;
+    languages?: string[];
+    experience_level?: string;
+    availability?: string[];
+  } | null;
   created_at?: string;
 }
 
@@ -198,3 +236,63 @@ export const STATUS_LABELS: Record<BookingStatus, string> = {
   no_show: 'No show',
   emergency_escalated: 'Emergency escalated',
 };
+
+// --- Family <-> Admin chat (ChatModule) ---
+
+export type ChatSenderRole = 'family' | 'admin';
+
+/** A caretaker option for the "new chat" picker (GET /chat/recipients/:id/caretakers). */
+export interface ChatCaretakerOption {
+  caretaker_id: string;
+  caretaker_name: string | null;
+  caretaker_photo: string | null;
+  last_booking_at: string | null;
+}
+
+/** One row in the family's list of conversations (GET /chat/conversations). */
+export interface ChatConversationSummary {
+  id: string;
+  status: string;
+  subject: string | null;
+  care_recipient_id: string;
+  caretaker_id: string | null;
+  created_at: string;
+  last_message_at: string | null;
+  care_recipient_name: string | null;
+  care_recipient_photo: string | null;
+  caretaker_name: string | null;
+  last_message_body: string | null;
+  last_message_sender_role: ChatSenderRole | null;
+  unread_count: number;
+}
+
+/** Full conversation header returned alongside the message list. */
+export interface ChatConversationDetail {
+  id: string;
+  status: string;
+  subject: string | null;
+  care_recipient_id: string;
+  caretaker_id: string | null;
+  created_at: string;
+  last_message_at: string | null;
+  care_recipient_name: string | null;
+  care_recipient_photo: string | null;
+  caretaker_name: string | null;
+  caretaker_photo: string | null;
+  family_name: string | null;
+  family_phone: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversation_id: string;
+  sender_account_id: string;
+  sender_role: ChatSenderRole;
+  body: string;
+  created_at: string;
+}
+
+export interface ChatThread {
+  conversation: ChatConversationDetail;
+  messages: ChatMessage[];
+}

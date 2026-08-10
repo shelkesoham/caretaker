@@ -51,28 +51,20 @@ export function Login() {
   const busy = send.pending || verify.pending;
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        placeItems: 'center',
-        padding: 24,
-        background:
-          'radial-gradient(1200px 600px at 50% -10%, #eaf3f2 0%, var(--bg) 55%)',
-      }}
-    >
-      <div className="stack stack-lg" style={{ width: '100%', maxWidth: 420 }}>
+    <div className="login-bg">
+      <div className="stack stack-lg panel-enter" style={{ width: '100%', maxWidth: 420 }}>
         <div className="stack stack-sm" style={{ alignItems: 'center', textAlign: 'center' }}>
           <span
+            className="scale-in"
             style={{
-              width: 52,
-              height: 52,
-              borderRadius: 15,
-              background: 'var(--primary)',
+              width: 56,
+              height: 56,
+              borderRadius: 16,
+              background: 'var(--gradient-primary)',
               color: '#fff',
               display: 'grid',
               placeItems: 'center',
-              boxShadow: 'var(--shadow)',
+              boxShadow: 'var(--shadow-primary)',
             }}
           >
             <IconHeart size={26} />
@@ -81,7 +73,7 @@ export function Login() {
           <p className="muted">Trusted care for the people you love</p>
         </div>
 
-        <div className="card stack stack-md">
+        <div className="card card-glass stack stack-md">
           {expired && (
             <div className="alert alert-warning">
               <span>Your session expired. Please sign in again.</span>

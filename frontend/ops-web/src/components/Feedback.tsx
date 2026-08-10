@@ -55,10 +55,12 @@ export function EmptyState({
   return (
     <div className="stack stack-sm" style={{ alignItems: 'center', textAlign: 'center', padding: '48px 24px' }}>
       {icon && (
-        <div style={{
-          width: 56, height: 56, borderRadius: 'var(--radius-full)',
-          background: 'var(--bg-sunken)', display: 'grid', placeItems: 'center',
-          color: 'var(--text-faint)', marginBottom: 4,
+        <div className="scale-in" style={{
+          width: 64, height: 64, borderRadius: 'var(--radius-lg)',
+          background: 'linear-gradient(135deg, var(--primary-soft) 0%, var(--bg-sunken) 100%)',
+          display: 'grid', placeItems: 'center',
+          color: 'var(--primary)', marginBottom: 4,
+          boxShadow: '0 4px 16px rgba(15, 100, 102, 0.1)',
         }}>
           {icon}
         </div>

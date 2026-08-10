@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DeepPartial, Repository } from 'typeorm';
 import { VerificationDocument, DocumentType } from './entities/document.entity';
 import { VerificationStatus } from './entities/reference-check.entity';
 import { CreateDocumentDto } from './dto/create-document.dto';
@@ -28,7 +28,10 @@ export class VerificationService {
       caretaker: { id: dto.caretaker_id } as any,
       document_type: dto.document_type,
       storage_uri: dto.storage_uri,
-    });
+      file_data: dto.file_data ? Buffer.from(dto.file_data, 'base64') : undefined,
+      file_name: dto.file_name ?? undefined,
+      mime_type: dto.mime_type ?? undefined,
+    } as DeepPartial<VerificationDocument>);
     return this.documentsRepo.save(doc);
   }
 
@@ -43,6 +46,10 @@ export class VerificationService {
 
   listForCaretaker(caretakerId: string) {
     return this.documentsRepo.find({ where: { caretaker: { id: caretakerId } } });
+  }
+
+  async getDocument(id: string): Promise<VerificationDocument | null> {
+    return this.documentsRepo.findOne({ where: { id } });
   }
 
   /**

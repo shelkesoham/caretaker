@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, Res, NotFoundException } from '@nestjs/common';
+import type { Response } from 'express';
 import { VerificationService } from './verification.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { ReviewDocumentDto } from './dto/review-document.dto';
@@ -36,5 +37,17 @@ export class VerificationController {
   @Audited('caretaker_verification_status')
   listForCaretaker(@Param('caretakerId') caretakerId: string) {
     return this.verificationService.listForCaretaker(caretakerId);
+  }
+
+  @Get('documents/:id/file')
+  @Roles(AccountRole.OPS_VERIFICATION)
+  async getFile(@Param('id') id: string, @Res() res: Response) {
+    const doc = await this.verificationService.getDocument(id);
+    if (!doc || !doc.file_data) {
+      throw new NotFoundException('File not found');
+    }
+    res.setHeader('Content-Type', doc.mime_type ?? 'application/octet-stream');
+    res.setHeader('Content-Disposition', `inline; filename="${doc.file_name ?? 'document'}"`);
+    res.send(doc.file_data);
   }
 }

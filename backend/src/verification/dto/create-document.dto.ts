@@ -1,4 +1,4 @@
-import { IsUUID, IsEnum, IsString } from 'class-validator';
+import { IsUUID, IsEnum, IsString, IsOptional, IsBase64 } from 'class-validator';
 import { DocumentType } from '../entities/document.entity';
 
 export class CreateDocumentDto {
@@ -10,4 +10,16 @@ export class CreateDocumentDto {
 
   @IsString()
   storage_uri: string;
+
+  @IsOptional()
+  @IsBase64()
+  file_data?: string;
+
+  @IsOptional()
+  @IsString()
+  file_name?: string;
+
+  @IsOptional()
+  @IsString()
+  mime_type?: string;
 }

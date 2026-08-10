@@ -54,11 +54,8 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [payload, setPayload] = useState<JwtPayload | null>(() => {
-    const t = getToken();
-    if (!t) return null;
-    const decoded = decodeToken(t);
-    if (!decoded) clearToken(); // expired or malformed — don't keep it around
-    return decoded;
+    clearToken();
+    return null;
   });
 
   // Keep tabs in sync: logging out in one tab shouldn't leave another tab

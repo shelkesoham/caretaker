@@ -4,6 +4,11 @@ import type {
   CareRecipient,
   CaretakerTier,
   CaretakerTrust,
+  ChatCaretakerOption,
+  ChatConversationDetail,
+  ChatConversationSummary,
+  ChatMessage,
+  ChatThread,
   EmergencyResult,
   LiveLocation,
   NearbyCaretaker,
@@ -34,16 +39,57 @@ export const listCareRecipients = () => api.get<CareRecipient[]>('/care-recipien
 
 export interface CreateCareRecipientInput {
   full_name: string;
+  age?: number;
   relationship_to_seeker?: string;
+  gender?: string;
+  profile_photo_url?: string;
+  preferred_language?: string;
+  date_of_birth?: string;
   is_pwd?: boolean;
   address_line?: string;
   city?: string;
   latitude?: number;
   longitude?: number;
+  emergency_contact_name?: string;
+  emergency_contact_phone?: string;
+  emergency_contact_relationship?: string;
+  secondary_emergency_contact_name?: string;
+  secondary_emergency_contact_phone?: string;
+  preferred_hospital?: string;
+  care_requirements?: { id: string; label: string }[];
+  special_instructions?: string;
+  food_preferences?: {
+    diet_type?: string;
+    allergies?: string[];
+    meal_timings?: { breakfast?: string; lunch?: string; dinner?: string };
+    dietary_restrictions?: string;
+    food_preferences?: string;
+    sleeping_preferences?: string;
+    communication_preferences?: string;
+  };
+  home_info?: {
+    floor_number?: string;
+    lift_available?: boolean;
+    parking_info?: string;
+    entry_instructions?: string;
+    doorbell_instructions?: string;
+    security_instructions?: string;
+    reporting_location?: string;
+    accessibility_info?: string;
+  };
+  caretaker_preferences?: {
+    gender?: string;
+    languages?: string[];
+    experience_level?: string;
+    availability?: string[];
+  };
 }
 
 export const createCareRecipient = (input: CreateCareRecipientInput) =>
   api.post<CareRecipient>('/care-recipients', input);
+
+export const updateCareRecipientLocation = (id: string, latitude: number, longitude: number) =>
+  api.patch<CareRecipient>(`/care-recipients/${id}/location`, { latitude, longitude });
 
 // --- caretakers ---
 
@@ -104,3 +150,29 @@ export const listSessionEvents = (bookingId: string, type?: SessionEventType) =>
 /** Returns null when there's no cached ping and no stored location yet. */
 export const getLiveLocation = (bookingId: string) =>
   api.get<LiveLocation | null>(`/bookings/${bookingId}/location`);
+
+// --- family <-> admin chat (ChatModule) ---
+
+/** The family's own conversations, newest activity first. */
+export const listChatConversations = () =>
+  api.get<ChatConversationSummary[]>('/chat/conversations');
+
+/** Caretakers this family has actually had for a recipient — the "new chat" picker. */
+export const listChatCaretakers = (recipientId: string) =>
+  api.get<ChatCaretakerOption[]>(`/chat/recipients/${recipientId}/caretakers`);
+
+export interface StartConversationInput {
+  care_recipient_id: string;
+  caretaker_id: string;
+  subject?: string;
+}
+
+/** Opens (or re-opens) the thread for a (recipient, caretaker) pair. */
+export const startChatConversation = (input: StartConversationInput) =>
+  api.post<ChatConversationDetail>('/chat/conversations', input);
+
+export const getChatConversation = (id: string) =>
+  api.get<ChatThread>(`/chat/conversations/${id}`);
+
+export const sendChatMessage = (id: string, body: string) =>
+  api.post<ChatMessage>(`/chat/conversations/${id}/messages`, { body });

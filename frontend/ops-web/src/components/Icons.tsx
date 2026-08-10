@@ -112,3 +112,10 @@ export const IconFile = (p: IconProps) => (
     <path d="M14 2v6h6" />
   </svg>
 );
+
+export const IconEye = (p: IconProps) => (
+  <svg {...svgProps(p)}>
+    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);

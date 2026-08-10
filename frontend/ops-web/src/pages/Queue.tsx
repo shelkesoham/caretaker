@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAction } from '../hooks/useAsync';
 import { usePolling } from '../hooks/usePolling';
 import { ErrorNote, EmptyState, Loading } from '../components/Feedback';
@@ -9,6 +10,7 @@ import {
   type VerificationStatus,
 } from '../lib/types';
 import {
+  getDocumentFileUrl,
   getPendingItems,
   reviewDocument,
   reviewReferenceCheck,
@@ -17,6 +19,7 @@ import { formatRelative } from '../lib/format';
 import {
   IconCheck,
   IconClock,
+  IconEye,
   IconFile,
   IconPhone,
   IconSpinner,
@@ -65,7 +68,7 @@ export function Queue() {
         </div>
       )}
 
-      <div className="stack stack-sm">
+      <div className="stack stack-sm stagger">
         {items?.map((item) => (
           <QueueItem key={`${item.kind}-${item.id}`} item={item} onReviewed={refresh} />
         ))}
@@ -76,6 +79,7 @@ export function Queue() {
 
 function QueueItem({ item, onReviewed }: { item: PendingItem; onReviewed: () => void }) {
   const [expanded, setExpanded] = useState(false);
+  const [fileUrl, setFileUrl] = useState<string | null>(null);
 
   const reviewAction = useAction(async (status: VerificationStatus) => {
     if (item.kind === 'document') {
@@ -88,8 +92,20 @@ function QueueItem({ item, onReviewed }: { item: PendingItem; onReviewed: () => 
 
   const isDocument = item.kind === 'document';
 
+  const handleViewDocument = async () => {
+    if (fileUrl) {
+      window.open(fileUrl, '_blank');
+      return;
+    }
+    const url = await getDocumentFileUrl(item.id);
+    if (url) {
+      setFileUrl(url);
+      window.open(url, '_blank');
+    }
+  };
+
   return (
-    <div className="card stack-sm fade-in">
+    <div className="card card-lift stack-sm fade-in">
       <div className="row-between">
         <div className="row">
           <span className="badge badge-warning">
@@ -105,7 +121,9 @@ function QueueItem({ item, onReviewed }: { item: PendingItem; onReviewed: () => 
 
       <div className="row-between">
         <div className="stack stack-xs">
-          <span className="strong">{item.caretaker_name ?? 'Unknown caretaker'}</span>
+          <Link to={`/caretakers/${item.caretaker_id}`} className="strong" style={{ color: 'var(--primary)', textDecoration: 'none' }}>
+            {item.caretaker_name ?? 'Unknown caretaker'}
+          </Link>
           {item.caretaker_phone && (
             <span className="small muted mono">{item.caretaker_phone}</span>
           )}
@@ -132,6 +150,13 @@ function QueueItem({ item, onReviewed }: { item: PendingItem; onReviewed: () => 
                 <span className="spacer" />
                 <span className="small mono" style={{ wordBreak: 'break-all' }}>{item.storage_uri}</span>
               </div>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() => void handleViewDocument()}
+              >
+                <IconEye size={14} />
+                View document
+              </button>
             </>
           ) : (
             <>

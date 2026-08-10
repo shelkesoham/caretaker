@@ -189,22 +189,44 @@ export class CaretakersService {
       });
     }
 
-    // Certification gate: disabled until CertificationModule has an HTTP
-    // surface. Without a way to create certifications, this would block every
-    // caretaker from going online indefinitely. Re-enable when certs can be
-    // issued via an endpoint.
-    // const hasUnexpiredCertForTier = await this.hasUnexpiredCertificationForTier(caretakerId, caretaker.current_tier);
-    // if (!hasUnexpiredCertForTier) {
-    //   throw new BadRequestException({
-    //     message: 'Cannot go online — no unexpired certification matching your current tier',
-    //   });
-    // }
+    const hasUnexpiredCertForTier = await this.hasUnexpiredCertificationForTier(
+      caretakerId,
+      caretaker.current_tier,
+    );
+    if (!hasUnexpiredCertForTier) {
+      throw new BadRequestException({
+        message:
+          'Cannot go online — no unexpired certification matching your current tier',
+      });
+    }
 
     // This is the ONLY place in the system that has proven all verifications
     // cleared, so it's the only place is_verified may be set true. Keeps the
     // flag honest.
     caretaker.current_status = AvailabilityStatus.ONLINE;
     caretaker.is_verified = true;
+    return this.caretakersRepo.save(caretaker);
+  }
+
+  async updateProfile(caretakerId: string, dto: any) {
+    const caretaker = await this.findOne(caretakerId);
+    const fields = [
+      'age', 'gender', 'preferred_language', 'address', 'profile_photo_url',
+      'emergency_contact_name', 'emergency_contact_relationship', 'emergency_contact_phone',
+      'secondary_emergency_contact_name', 'secondary_emergency_contact_phone',
+      'highest_education', 'certifications', 'first_aid_certified', 'cpr_certified',
+      'nursing_qualification', 'other_training', 'experience_details', 'previous_employers',
+      'previous_responsibilities', 'hospital_experience', 'home_care_experience',
+      'elderly_care_experience', 'post_treatment_experience', 'care_skills', 'additional_skills',
+      'availability', 'availability_type', 'one_time_jobs', 'recurring_jobs', 'day_shift',
+      'night_shift', 'max_hours_per_day', 'languages', 'care_preferences', 'recipient_gender_preference',
+      'years_experience', 'bio',
+    ];
+    for (const field of fields) {
+      if (dto[field] !== undefined) {
+        (caretaker as any)[field] = dto[field];
+      }
+    }
     return this.caretakersRepo.save(caretaker);
   }
 

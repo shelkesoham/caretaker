@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { IconPin, IconSpinner } from './Icons';
+import { getAccuratePosition } from '../lib/geolocation';
 
 export interface Coords {
   latitude: number;
@@ -27,24 +28,21 @@ export function LocationPicker({
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
 
-  const detect = () => {
+  const detect = async () => {
     if (!('geolocation' in navigator)) {
       setStatus('unsupported');
       setManual(true);
       return;
     }
     setStatus('locating');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        onChange({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-        setStatus('idle');
-      },
-      () => {
-        setStatus('denied');
-        setManual(true);
-      },
-      { enableHighAccuracy: true, timeout: 10000 },
-    );
+    try {
+      const pos = await getAccuratePosition();
+      onChange({ latitude: pos.latitude, longitude: pos.longitude });
+      setStatus('idle');
+    } catch {
+      setStatus('denied');
+      setManual(true);
+    }
   };
 
   const applyManual = () => {

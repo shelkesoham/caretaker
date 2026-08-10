@@ -34,18 +34,8 @@ export function Layout() {
           className="row-between"
           style={{ maxWidth: 1120, margin: '0 auto', padding: '0 24px', height: '100%' }}
         >
-          <NavLink to="/" className="row" style={{ gap: 9, textDecoration: 'none' }}>
-            <span
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 9,
-                background: 'var(--primary)',
-                color: '#fff',
-                display: 'grid',
-                placeItems: 'center',
-              }}
-            >
+          <NavLink to="/" className="row" style={{ gap: 10, textDecoration: 'none' }}>
+            <span className="logo-mark">
               <IconHeart size={17} />
             </span>
             <span style={{ fontWeight: 700, fontSize: '1.06rem', color: 'var(--text)' }}>

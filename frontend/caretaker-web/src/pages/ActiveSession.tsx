@@ -98,7 +98,7 @@ export function ActiveSession() {
 
 function BookingHeader({ booking }: { booking: Booking }) {
   return (
-    <div className="card stack-sm">
+    <div className="card card-glass stack-sm">
       <div className="row-between">
         <div className="row">
           <span className="badge badge-primary">{STATUS_LABELS[booking.status] ?? booking.status}</span>
@@ -307,7 +307,7 @@ function SessionTimeline({ bookingId, terminal }: { bookingId: string; terminal:
       {!events || events.length === 0 ? (
         <p className="small muted">Events will appear here as the visit progresses.</p>
       ) : (
-        <div className="stack stack-sm">
+        <div className="stack stack-sm stagger">
           {events.map((e) => (
             <div key={e.id} className="row" style={{ alignItems: 'flex-start', gap: 10 }}>
               <span

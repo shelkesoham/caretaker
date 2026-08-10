@@ -23,6 +23,15 @@ export class VerificationDocument {
   @Column({ type: 'text' })
   storage_uri: string;
 
+  @Column({ type: 'bytea', nullable: true })
+  file_data: Buffer | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  file_name: string | null;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  mime_type: string | null;
+
   @Column({ type: 'enum', enum: VerificationStatus, default: VerificationStatus.PENDING })
   status: VerificationStatus;
 

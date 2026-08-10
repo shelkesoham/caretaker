@@ -65,3 +65,68 @@ export const STATUS_LABELS: Record<VerificationStatus, string> = {
   cleared: 'Cleared',
   failed: 'Rejected',
 };
+
+export interface DashboardCounts {
+  total_users: number;
+  total_caretakers: number;
+  pending_verification: number;
+  approved_caretakers: number;
+  rejected_caretakers: number;
+  active_bookings: number;
+  completed_bookings: number;
+  cancelled_bookings: number;
+}
+
+export interface DashboardData {
+  counts: DashboardCounts;
+  booking_trend: { date: string; bookings: number }[];
+  recent_registrations: {
+    id: string;
+    full_name: string;
+    phone_number: string;
+    is_verified: boolean;
+    account_status: string;
+    created_at: string;
+  }[];
+  recent_bookings: {
+    id: string;
+    status: string;
+    booking_type: string;
+    care_recipient_name: string | null;
+    caretaker_name: string | null;
+    created_at: string;
+  }[];
+}
+
+export type CaretakerManagementStatus =
+  | 'all'
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'suspended'
+  | 'inactive';
+
+export type CaretakerAdminAction =
+  | 'approve'
+  | 'reject'
+  | 'suspend'
+  | 'reactivate'
+  | 'mark_inactive';
+
+export interface ManagedCaretaker {
+  id: string;
+  full_name: string;
+  phone_number: string;
+  email: string | null;
+  account_status: string;
+  current_status: string;
+  current_tier: string;
+  is_verified: boolean;
+  overall_rating: number;
+  years_experience: number | null;
+  created_at: string;
+  has_pending: boolean;
+  has_failed: boolean;
+  completed_jobs: number;
+  management_status: Exclude<CaretakerManagementStatus, 'all'>;
+}

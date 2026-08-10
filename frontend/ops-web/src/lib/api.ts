@@ -95,4 +95,5 @@ export const api = {
     request<T>('PATCH', path, body, opts),
   delete: <T>(path: string, body?: unknown, opts?: RequestOptions) =>
     request<T>('DELETE', path, body, opts),
+  getUri: () => BASE_URL,
 };

@@ -18,6 +18,8 @@ import { BillingModule } from './billing/billing.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { CareSeekerModule } from './care-seeker/care-seeker.module';
+import { AdminModule } from './admin/admin.module';
+import { ChatModule } from './chat/chat.module';
 
 @Module({
   imports: [
@@ -44,6 +46,8 @@ import { CareSeekerModule } from './care-seeker/care-seeker.module';
     IncidentsModule,
     BillingModule,
     CareSeekerModule,
+    AdminModule,
+    ChatModule,
   ],
   controllers: [AppController],
   providers: [

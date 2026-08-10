@@ -46,11 +46,8 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [payload, setPayload] = useState<JwtPayload | null>(() => {
-    const t = getToken();
-    if (!t) return null;
-    const decoded = decodeToken(t);
-    if (!decoded) clearToken();
-    return decoded;
+    clearToken();
+    return null;
   });
 
   useEffect(() => {

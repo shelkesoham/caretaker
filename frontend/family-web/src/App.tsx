@@ -7,6 +7,8 @@ import { NewRecipient } from './pages/NewRecipient';
 import { NewBooking } from './pages/NewBooking';
 import { BookingDetail } from './pages/BookingDetail';
 import { Browse } from './pages/Browse';
+import { Chat } from './pages/Chat';
+import { ChatThread } from './pages/ChatThread';
 
 /**
  * Gate for the authenticated shell.
@@ -22,35 +24,24 @@ function RequireCareSeeker() {
   return <Layout />;
 }
 
-function RedirectIfSignedIn({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isCareSeeker } = useAuth();
-  if (isAuthenticated && isCareSeeker) return <Navigate to="/" replace />;
-  return <>{children}</>;
-}
-
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          <Route
-            path="/login"
-            element={
-              <RedirectIfSignedIn>
-                <Login />
-              </RedirectIfSignedIn>
-            }
-          />
+          <Route path="/login" element={<Login />} />
 
           <Route element={<RequireCareSeeker />}>
             <Route path="/" element={<Home />} />
             <Route path="/book" element={<NewBooking />} />
             <Route path="/browse" element={<Browse />} />
+            <Route path="/chat" element={<Chat />} />
+            <Route path="/chat/:id" element={<ChatThread />} />
             <Route path="/recipients/new" element={<NewRecipient />} />
             <Route path="/bookings/:id" element={<BookingDetail />} />
           </Route>
 
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

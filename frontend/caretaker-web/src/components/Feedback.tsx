@@ -83,15 +83,17 @@ export function EmptyState({
     >
       {icon && (
         <div
+          className="scale-in"
           style={{
-            width: 56,
-            height: 56,
-            borderRadius: 'var(--radius-full)',
-            background: 'var(--bg-sunken)',
+            width: 64,
+            height: 64,
+            borderRadius: 'var(--radius-lg)',
+            background: 'linear-gradient(135deg, var(--primary-soft) 0%, var(--bg-sunken) 100%)',
             display: 'grid',
             placeItems: 'center',
-            color: 'var(--text-faint)',
+            color: 'var(--primary)',
             marginBottom: 4,
+            boxShadow: '0 4px 16px rgba(15, 100, 102, 0.1)',
           }}
         >
           {icon}

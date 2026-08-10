@@ -55,20 +55,22 @@ export function Login() {
   });
 
   return (
-    <div className="page-narrow stack stack-lg" style={{ maxWidth: 440 }}>
-      <header className="stack stack-sm" style={{ paddingTop: 48 }}>
-        <div style={{
-          width: 56, height: 56, borderRadius: 'var(--radius-lg)',
-          background: 'var(--primary)', color: '#fff',
-          display: 'grid', placeItems: 'center',
-        }}>
-          <IconShield size={26} />
-        </div>
-        <h1>CareLink Ops</h1>
-        <p className="muted">Verification review dashboard.</p>
-      </header>
+    <div className="login-bg">
+      <div className="stack stack-lg panel-enter" style={{ maxWidth: 440, width: '100%' }}>
+        <header className="stack stack-sm stagger-enter" style={{ alignItems: 'center', textAlign: 'center' }}>
+          <div className="scale-in" style={{
+            width: 56, height: 56, borderRadius: 16,
+            background: 'var(--gradient-primary)', color: '#fff',
+            display: 'grid', placeItems: 'center',
+            boxShadow: 'var(--shadow-primary)',
+          }}>
+            <IconShield size={26} />
+          </div>
+          <h1>CareLink Ops</h1>
+          <p className="muted">Verification review dashboard.</p>
+        </header>
 
-      <div className="card stack stack-md">
+        <div className="card card-glass stack stack-md">
         {step === 'phone' ? (
           <>
             <div className="field">
@@ -117,6 +119,7 @@ export function Login() {
           </>
         )}
       </div>
+    </div>
     </div>
   );
 }

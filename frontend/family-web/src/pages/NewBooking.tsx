@@ -187,16 +187,7 @@ export function NewBooking() {
                   key={h}
                   type="button"
                   onClick={() => setDuration(h)}
-                  style={{
-                    padding: '9px 17px',
-                    borderRadius: 'var(--radius-full)',
-                    border: `1.5px solid ${selected ? 'var(--primary)' : 'var(--border)'}`,
-                    background: selected ? 'var(--primary)' : 'var(--bg-elevated)',
-                    color: selected ? '#fff' : 'var(--text)',
-                    fontWeight: 600,
-                    fontSize: '0.9rem',
-                    cursor: 'pointer',
-                  }}
+                  className={`chip ${selected ? 'chip-active' : ''}`}
                 >
                   {h}h
                 </button>

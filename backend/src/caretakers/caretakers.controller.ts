@@ -36,8 +36,16 @@ export class CaretakersController {
   }
 
   @Get(':id')
+  @Roles(AccountRole.OPS_VERIFICATION, AccountRole.OPS_DISPATCH, AccountRole.OPS_SUPERADMIN)
   @Audited('caretaker')
   findOne(@Param('id') id: string) {
+    return this.caretakersService.findOne(id);
+  }
+
+  @Get('profile/:id')
+  @Roles(AccountRole.OPS_VERIFICATION, AccountRole.OPS_DISPATCH, AccountRole.OPS_SUPERADMIN)
+  @Audited('caretaker_profile')
+  getProfile(@Param('id') id: string) {
     return this.caretakersService.findOne(id);
   }
 
@@ -51,5 +59,11 @@ export class CaretakersController {
   @Audited('caretaker_location')
   updateLocation(@Param('id') id: string, @Body() dto: UpdateLocationDto, @Req() req: any) {
     return this.caretakersService.updateLocation(id, dto.latitude, dto.longitude);
+  }
+
+  @Patch(':id/profile')
+  @Audited('caretaker_profile')
+  updateProfile(@Param('id') id: string, @Body() dto: any, @Req() req: any) {
+    return this.caretakersService.updateProfile(id, dto);
   }
 }

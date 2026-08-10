@@ -4,8 +4,8 @@ import { useAuth } from '../lib/auth';
 import { useAction, useAsync } from '../hooks/useAsync';
 import { usePolling } from '../hooks/usePolling';
 import { ErrorNote, EmptyState, Loading } from '../components/Feedback';
-import { VerificationUpload } from '../components/VerificationUpload';
-import { ApiError } from '../lib/api';
+import { CaretakerProfileForm } from '../components/CaretakerProfileForm';
+
 import {
   CARETAKER_STATUS_LABELS,
   type CaretakerMe,
@@ -22,6 +22,7 @@ import {
   updateStatus,
 } from '../lib/endpoints';
 import { formatDistance, formatRupees } from '../lib/format';
+import { getAccuratePosition } from '../lib/geolocation';
 import {
   IconAlert,
   IconCheck,
@@ -32,10 +33,15 @@ import {
   IconX,
 } from '../components/Icons';
 
+function hasProfileData(c: CaretakerMe): boolean {
+  return !!c.age || !!c.gender || !!c.bio || !!c.address || (c.care_skills?.length ?? 0) > 0;
+}
+
 export function Home() {
   const { accountId } = useAuth();
   const [caretaker, setCaretaker] = useState<CaretakerMe | null>(null);
   const [locationPermission, setLocationPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
+  const [locating, setLocating] = useState(false);
 
   const meFetcher = useCallback(() => getMyCaretaker(), []);
   const { data: me, loading: meLoading, error: meError, refetch: refetchMe } = useAsync(meFetcher, [accountId]);
@@ -44,50 +50,26 @@ export function Home() {
     if (me) setCaretaker(me);
   }, [me]);
 
-  // Push location only after the user grants permission via button click.
-  // Browsers won't show the permission prompt without a user gesture.
-  useEffect(() => {
-    if (!caretaker || locationPermission !== 'granted') return;
-
-    const pushLocation = () => {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          try {
-            await updateLocation(caretaker.id, pos.coords.latitude, pos.coords.longitude);
-          } catch {
-            // silent — location push is best-effort
-          }
-        },
-        () => {},
-        { enableHighAccuracy: true, timeout: 15000 },
-      );
-    };
-
-    // Push immediately
-    pushLocation();
-
-    // While online, refresh every 30s so dispatch always has a fresh location
-    const intervalMs = caretaker.current_status === 'online' ? 30000 : 0;
-    if (intervalMs === 0) return;
-
-    const timer = setInterval(pushLocation, intervalMs);
-    return () => clearInterval(timer);
-  }, [caretaker?.id, caretaker?.current_status, locationPermission]);
-
-  const requestLocation = () => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        setLocationPermission('granted');
-        if (caretaker) {
-          await updateLocation(caretaker.id, pos.coords.latitude, pos.coords.longitude);
-        }
-      },
-      () => setLocationPermission('denied'),
-      { enableHighAccuracy: true, timeout: 15000 },
-    );
+  const requestLocation = async () => {
+    setLocating(true);
+    try {
+      const pos = await getAccuratePosition();
+      setLocationPermission('granted');
+      if (caretaker) {
+        await updateLocation(caretaker.id, pos.latitude, pos.longitude);
+      }
+    } catch {
+      setLocationPermission('denied');
+    } finally {
+      setLocating(false);
+    }
   };
+
+  const trustFetcher = () => caretaker ? getCaretakerTrust(caretaker.id) : Promise.resolve(null);
+  const { data: trust } = useAsync(trustFetcher, [caretaker?.id]);
+  const missing: MissingVerification[] = [];
+  if (trust && !trust.aadhaar_verified) missing.push('aadhaar');
+  if (trust && !trust.police_check_verified) missing.push('police_check');
 
   if (meLoading && !caretaker) return <div className="page"><Loading label="Loading your profile" /></div>;
   if (meError && !caretaker) return (
@@ -100,18 +82,26 @@ export function Home() {
 
   if (!caretaker) return null;
 
+  const showProfileForm = !hasProfileData(caretaker);
+
   return (
     <div className="page stack-lg">
       {locationPermission !== 'granted' && (
-        <LocationPermissionCard onAllow={requestLocation} denied={locationPermission === 'denied'} />
+        <LocationPermissionCard onAllow={requestLocation} denied={locationPermission === 'denied'} locating={locating} />
       )}
-      <AvailabilityCard caretaker={caretaker} onChanged={setCaretaker} />
-      <OffersSection currentStatus={caretaker.current_status} />
+      {showProfileForm ? (
+        <CaretakerProfileForm caretaker={caretaker} missing={missing} onSaved={refetchMe} />
+      ) : (
+        <>
+          <AvailabilityCard caretaker={caretaker} onChanged={setCaretaker} />
+          <OffersSection currentStatus={caretaker.current_status} />
+        </>
+      )}
     </div>
   );
 }
 
-function LocationPermissionCard({ onAllow, denied }: { onAllow: () => void; denied: boolean }) {
+function LocationPermissionCard({ onAllow, denied, locating }: { onAllow: () => void; denied: boolean; locating: boolean }) {
   return (
     <div className="card stack-sm" style={{ borderColor: denied ? 'var(--danger)' : 'var(--primary)' }}>
       <div className="row">
@@ -128,9 +118,15 @@ function LocationPermissionCard({ onAllow, denied }: { onAllow: () => void; deni
           <span className="small">Location blocked. Please enable it in your browser settings, then click again.</span>
         </div>
       )}
-      <button className="btn btn-block" onClick={onAllow}>
-        <IconMapPin size={16} />
-        {denied ? 'Try again' : 'Allow location access'}
+      {locating && (
+        <div className="alert alert-info">
+          <IconSpinner size={16} />
+          <span className="small">Waiting for accurate location... stay on this page.</span>
+        </div>
+      )}
+      <button className="btn btn-block" onClick={onAllow} disabled={locating}>
+        {locating ? <IconSpinner size={16} /> : <IconMapPin size={16} />}
+        {locating ? 'Getting location...' : denied ? 'Try again' : 'Allow location access'}
       </button>
     </div>
   );
@@ -145,37 +141,19 @@ function AvailabilityCard({
 }) {
   const [showTrust, setShowTrust] = useState(false);
   const [geoError, setGeoError] = useState('');
-  const [missingVerifications, setMissingVerifications] = useState<MissingVerification[]>([]);
 
   const trustFetcher = useCallback(() => getCaretakerTrust(caretaker.id), [caretaker.id]);
   const { data: trust } = useAsync(trustFetcher, [caretaker.id]);
 
   const goOnline = useAction(async () => {
     setGeoError('');
-    setMissingVerifications([]);
-    if (!navigator.geolocation) {
-      setGeoError('Your browser does not support geolocation.');
-      return;
-    }
-
-    const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(resolve, reject, {
-        enableHighAccuracy: true,
-        timeout: 15000,
-      });
-    });
-
-    const { latitude, longitude } = position.coords;
-    await updateLocation(caretaker.id, latitude, longitude);
     try {
+      const pos = await getAccuratePosition();
+      await updateLocation(caretaker.id, pos.latitude, pos.longitude);
       const updated = await updateStatus(caretaker.id, 'online');
       onChanged(updated);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 400 && Array.isArray(err.body?.missing_verifications)) {
-        setMissingVerifications(err.body.missing_verifications);
-      } else {
-        throw err;
-      }
+    } catch {
+      setGeoError('Could not get your location. Please allow location access and try again.');
     }
   });
 
@@ -188,7 +166,7 @@ function AvailabilityCard({
   const isOnBooking = caretaker.current_status === 'on_booking';
 
   return (
-    <div className="card stack-md">
+    <div className="card card-lift stack-md">
       <div className="row-between">
         <div className="row">
           <span
@@ -222,15 +200,7 @@ function AvailabilityCard({
         </p>
       </div>
 
-      {goOnline.error && missingVerifications.length === 0 && <ErrorNote error={goOnline.error} />}
-
-      {missingVerifications.length > 0 && (
-        <VerificationUpload
-          caretakerId={caretaker.id}
-          missing={missingVerifications}
-          onUploaded={() => setMissingVerifications([])}
-        />
-      )}
+      {goOnline.error && <ErrorNote error={goOnline.error} />}
 
       <div className="row row-wrap">
         {!isOnline ? (
@@ -263,6 +233,8 @@ function AvailabilityCard({
           <span className="small">{geoError}</span>
         </div>
       )}
+
+      <ManualLocation caretakerId={caretaker.id} />
     </div>
   );
 }
@@ -313,6 +285,46 @@ function TrustSummary({ trust }: { trust: any }) {
   );
 }
 
+function ManualLocation({ caretakerId }: { caretakerId: string }) {
+  const [lat, setLat] = useState('');
+  const [lng, setLng] = useState('');
+  const [saved, setSaved] = useState(false);
+  const update = useAction(async () => {
+    const latitude = parseFloat(lat);
+    const longitude = parseFloat(lng);
+    if (isNaN(latitude) || isNaN(longitude)) return;
+    await updateLocation(caretakerId, latitude, longitude);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  });
+
+  return (
+    <div className="card stack-sm" style={{ background: 'var(--bg-sunken)' }}>
+      <span className="small strong">Set exact location</span>
+      <div className="row" style={{ gap: 8 }}>
+        <input
+          className="input"
+          placeholder="Latitude"
+          value={lat}
+          onChange={(e) => setLat(e.target.value)}
+          style={{ flex: 1 }}
+        />
+        <input
+          className="input"
+          placeholder="Longitude"
+          value={lng}
+          onChange={(e) => setLng(e.target.value)}
+          style={{ flex: 1 }}
+        />
+        <button className="btn btn-sm" onClick={() => void update.run()} disabled={update.pending}>
+          {saved ? <><IconCheck size={14} /> Saved</> : 'Set'}
+        </button>
+      </div>
+      <span className="tiny muted">Use the same coordinates as your care recipient for matching.</span>
+    </div>
+  );
+}
+
 function OffersSection({ currentStatus }: { currentStatus: CaretakerStatus }) {
   const isOnline = currentStatus === 'online';
   const offersFetcher = useCallback(() => getOffers(), []);
@@ -351,9 +363,11 @@ function OffersSection({ currentStatus }: { currentStatus: CaretakerStatus }) {
         </div>
       )}
 
-      {offers?.map((offer) => (
-        <OfferCard key={offer.attempt_id} offer={offer} />
-      ))}
+      <div className="stagger">
+        {offers?.map((offer) => (
+          <OfferCard key={offer.attempt_id} offer={offer} />
+        ))}
+      </div>
     </div>
   );
 }

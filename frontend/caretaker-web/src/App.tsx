@@ -12,25 +12,12 @@ function RequireCaretaker() {
   return <Layout />;
 }
 
-function RedirectIfSignedIn({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isCaretaker } = useAuth();
-  if (isAuthenticated && isCaretaker) return <Navigate to="/" replace />;
-  return <>{children}</>;
-}
-
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          <Route
-            path="/login"
-            element={
-              <RedirectIfSignedIn>
-                <Login />
-              </RedirectIfSignedIn>
-            }
-          />
+          <Route path="/login" element={<Login />} />
 
           <Route element={<RequireCaretaker />}>
             <Route path="/" element={<Home />} />
@@ -38,7 +25,7 @@ export default function App() {
             <Route path="/history" element={<JobHistory />} />
           </Route>
 
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
